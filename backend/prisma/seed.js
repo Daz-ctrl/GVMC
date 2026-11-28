@@ -1,0 +1,155 @@
+const prisma = require('../config/prisma');
+const env = require('../config/env');
+const { hashSecret, hashCmfsCode, maskCmfsCode } = require('../services/cryptoService');
+
+async function seedDatabase() {
+  const adminPasswordHash = await hashSecret(env.adminDefault.password);
+
+  await prisma.admin.upsert({
+    where: { username: env.adminDefault.username },
+    update: {},
+    create: {
+      username: env.adminDefault.username,
+      fullName: 'Portal Demo Administrator',
+      passwordHash: adminPasswordHash,
+      role: 'ADMIN',
+    },
+  });
+
+  const existingElection = await prisma.mockElection.findFirst({
+    where: { title: 'GVMC Educational Mock Civic Priorities Poll 2026' },
+  });
+
+  if (!existingElection) {
+    const startDate = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const endDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+
+    await prisma.mockElection.create({
+      data: {
+        title: 'GVMC Educational Mock Civic Priorities Poll 2026',
+        description:
+          'Fictional municipal demonstration poll to illustrate secure mock ballot submission and administrative verification.',
+        status: 'ACTIVE',
+        startDate,
+        endDate,
+        options: {
+          create: [
+            {
+              label: 'Proposal A — Coastal Green Parks & Walkways',
+              description: 'Simulated ward-level initiative for shaded pedestrian pathways and neighborhood parks.',
+            },
+            {
+              label: 'Proposal B — Smart Storm-Water Drainage Network',
+              description: 'Simulated municipal infrastructure upgrade for monsoon drainage resilience.',
+            },
+            {
+              label: 'Proposal C — Solar Streetlighting & Transit Shelters',
+              description: 'Simulated clean-energy lighting and accessible public transit stops.',
+            },
+            {
+              label: 'Proposal D — Digital Civic Service Kiosks',
+              description: 'Simulated neighborhood self-service terminals for utility and civic requests.',
+            },
+          ],
+        },
+      },
+    });
+  }
+
+  const existingUsers = await prisma.user.count();
+  if (existingUsers === 0) {
+    const demoPasswordHash = await hashSecret('DemoUser@2026');
+    const demoCodeHash = await hashSecret('123456');
+
+    const sampleVoters = [
+      {
+        firstName: 'Aarav',
+        lastName: 'Rao',
+        email: 'aarav.rao.demo@gmail.com',
+        phoneNumber: '9000010001',
+        cmfsCode: 'CMFS-DEMO01',
+        workingBranch: 'Zone 3 - Central City',
+        faceQualityStatus: 'PASSED',
+        registrationStatus: 'VERIFIED',
+      },
+      {
+        firstName: 'Ananya',
+        lastName: 'Sharma',
+        email: 'ananya.sharma.demo@gmail.com',
+        phoneNumber: '9000010002',
+        cmfsCode: 'CMFS-DEMO02',
+        workingBranch: 'Zone 2 - Madhurawada',
+        faceQualityStatus: 'PASSED',
+        registrationStatus: 'PENDING_VERIFICATION',
+      },
+      {
+        firstName: 'Vikram',
+        lastName: 'Nair',
+        email: 'vikram.nair.demo@gmail.com',
+        phoneNumber: '9000010003',
+        cmfsCode: 'CMFS-DEMO03',
+        workingBranch: 'Zone 5 - Gajuwaka',
+        faceQualityStatus: 'FAILED',
+        registrationStatus: 'PENDING_VERIFICATION',
+      },
+      {
+        firstName: 'Meera',
+        lastName: 'Reddy',
+        email: 'meera.reddy.demo@gmail.com',
+        phoneNumber: '9000010004',
+        cmfsCode: 'CMFS-DEMO04',
+        workingBranch: 'Zone 4 - Dwaraka Nagar',
+        faceQualityStatus: 'PASSED',
+        registrationStatus: 'VERIFIED',
+      },
+      {
+        firstName: 'Karthik',
+        lastName: 'Varma',
+        email: 'karthik.varma.demo@gmail.com',
+        phoneNumber: '9000010005',
+        cmfsCode: 'CMFS-DEMO05',
+        workingBranch: 'Head Office - Engineering',
+        faceQualityStatus: 'NOT_SUBMITTED',
+        registrationStatus: 'PENDING_VERIFICATION',
+      },
+    ];
+
+    for (const sample of sampleVoters) {
+      await prisma.user.create({
+        data: {
+          firstName: sample.firstName,
+          lastName: sample.lastName,
+          email: sample.email,
+          phoneNumber: sample.phoneNumber,
+          cmfsCodeHash: hashCmfsCode(sample.cmfsCode),
+          cmfsCodeMasked: maskCmfsCode(sample.cmfsCode),
+          workingBranch: sample.workingBranch,
+          passwordHash: demoPasswordHash,
+          faceQualityStatus: sample.faceQualityStatus,
+          faceQualityMeta:
+            sample.faceQualityStatus === 'PASSED'
+              ? { brightness: 138, sharpness: 64, centered: true, faceCoverage: 0.31 }
+              : null,
+          personalCodeHash: demoCodeHash,
+          registrationStatus: sample.registrationStatus,
+          role: 'VOTER',
+        },
+      });
+    }
+  }
+}
+
+if (require.main === module) {
+  seedDatabase()
+    .then(async () => {
+      console.log('Seed completed successfully.');
+      await prisma.$disconnect();
+    })
+    .catch(async (err) => {
+      console.error('Seed failed:', err);
+      await prisma.$disconnect();
+      process.exit(1);
+    });
+}
+
+module.exports = { seedDatabase };

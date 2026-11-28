@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GVMC Vote Casting Portal — Voter Dashboard</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div class="demo-banner">
+    <strong>Educational Demonstration:</strong> Fictional voter data &amp; mock elections only. Not an official GVMC election service.
+  </div>
+
+  <header class="portal-header">
+    <div class="header-inner">
+      <div class="brand">
+        <img src="/assets/emblem.jpg" alt="Portal Demonstration Emblem" class="brand-emblem" />
+        <div class="brand-text">
+          <h1>GVMC Vote Casting Portal</h1>
+          <p>Voter Dashboard &amp; Mock Ballot</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span id="header-user-pill" class="nav-pill">Loading...</span>
+        <button type="button" id="logout-btn" class="btn btn-outline btn-sm">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <div class="container">
+      <div id="dashboard-alert" class="alert hidden" role="alert"></div>
+
+      <section class="card" style="margin-bottom: 1.5rem;">
+        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+          <div>
+            <h2 id="welcome-heading" class="card-title">Welcome, Voter</h2>
+            <p class="card-subtitle" id="voter-branch-meta">Loading your educational demo profile...</p>
+          </div>
+          <div style="display: flex; gap: 0.65rem; flex-wrap: wrap;">
+            <button type="button" id="open-vote-modal-btn" class="btn btn-accent">Cast Mock Vote</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="stats-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
+        <div class="stat-card">
+          <div class="stat-label">Registration Status</div>
+          <div class="stat-value" id="card-reg-status" style="font-size: 1.2rem;">—</div>
+          <div class="stat-meta" id="card-face-status">Face Quality Check: —</div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-label">Mock Election Status</div>
+          <div class="stat-value" id="card-election-status" style="font-size: 1.2rem;">—</div>
+          <div class="stat-meta" id="card-vote-participation">Participation: —</div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-label">Personal Code Status</div>
+          <div class="stat-value" id="card-code-status" style="font-size: 1.2rem;">Configured</div>
+          <div class="stat-meta">
+            Stored securely hashed &bull;
+            <button type="button" id="open-regen-modal-btn" class="btn btn-outline btn-sm" style="margin-top: 0.4rem;">
+              Regenerate &amp; Email Code
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="dashboard-grid">
+        <section class="card">
+          <h3 class="card-title" id="election-title" style="font-size: 1.15rem;">Active Mock Election</h3>
+          <p class="card-subtitle" id="election-description">Loading election details...</p>
+          <p class="field-hint" id="election-window" style="margin-top: 0.6rem;"></p>
+
+          <div id="vote-confirmation-box" class="alert alert-success hidden" style="margin-top: 1rem;">
+            <strong>Mock Vote Recorded!</strong><br />
+            Receipt Code: <code id="vote-receipt-code"></code><br />
+            Submitted At: <span id="vote-submitted-at"></span><br />
+            <small>Your selected option is tallied anonymously and is never exposed in administrative voter exports.</small>
+          </div>
+
+          <div id="vote-cta-box" style="margin-top: 1.1rem;">
+            <button type="button" id="cast-vote-secondary-btn" class="btn btn-primary">Open Mock Ballot</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <h3 class="card-title" style="font-size: 1.15rem;">Account Summary</h3>
+          <dl class="detail-list" style="margin-top: 1rem;">
+            <dt>Full Name</dt>
+            <dd id="summary-name">—</dd>
+            <dt>Phone Number</dt>
+            <dd id="summary-phone">—</dd>
+            <dt>Gmail Address</dt>
+            <dd id="summary-email">—</dd>
+            <dt>CMFS Demo Code</dt>
+            <dd id="summary-cmfs">—</dd>
+            <dt>Working Branch</dt>
+            <dd id="summary-branch">—</dd>
+          </dl>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- Cast Mock Vote Modal -->
+  <div id="vote-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="vote-modal-title">
+    <div class="modal-dialog">
+      <div id="vote-form-view">
+        <h2 id="vote-modal-title" class="card-title">Cast Mock Vote</h2>
+        <p class="card-subtitle" id="vote-modal-election-name">Educational Mock Ballot</p>
+
+        <div id="vote-modal-alert" class="alert hidden" style="margin-top: 0.85rem;"></div>
+
+        <form id="cast-vote-form" style="margin-top: 1rem;" novalidate>
+          <div class="form-group">
+            <label>Select One Mock Proposal <span class="required-mark">*</span></label>
+            <div id="ballot-options-list"></div>
+          </div>
+
+          <div class="form-group">
+            <label for="votePersonalCode">6-Digit Personal Code <span class="required-mark">*</span></label>
+            <input
+              type="text"
+              id="votePersonalCode"
+              name="personalCode"
+              placeholder="Enter 6-digit Personal Code"
+              maxlength="6"
+              inputmode="numeric"
+              required
+            />
+            <div class="field-hint">Your choice is tallied anonymously and is never linked to your profile.</div>
+          </div>
+
+          <div style="display: flex; gap: 0.65rem; justify-content: flex-end; margin-top: 1.15rem;">
+            <button type="button" id="cancel-vote-btn" class="btn btn-outline">Cancel</button>
+            <button type="submit" id="submit-vote-btn" class="btn btn-accent">Submit Mock Vote</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="vote-success-view" class="hidden" style="text-align: center;">
+        <div class="badge badge-success" style="margin-bottom: 0.6rem;">Mock Vote Submitted</div>
+        <h2 class="card-title">Thank You for Participating!</h2>
+        <p class="card-subtitle" style="margin-top: 0.45rem;">
+          Your educational mock vote has been recorded. Each demo account can vote once per election.
+        </p>
+        <div class="personal-code-box" style="margin: 1rem 0;">
+          <div class="personal-code-label">ANONYMOUS RECEIPT REFERENCE</div>
+          <div class="personal-code-value" id="modal-receipt-code" style="font-size: 1.35rem; letter-spacing: 0.12em;">—</div>
+        </div>
+        <button type="button" id="done-vote-btn" class="btn btn-primary btn-block">Return to Dashboard</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Regenerate Personal Code Modal -->
+  <div id="regen-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="regen-modal-title">
+    <div class="modal-dialog">
+      <h2 id="regen-modal-title" class="card-title">Regenerate Personal Code</h2>
+      <p class="card-subtitle">
+        Confirm your account password to generate a new 6-digit Personal Code and send it to your registered email.
+      </p>
+
+      <div id="regen-alert" class="alert hidden" style="margin-top: 0.85rem;"></div>
+
+      <form id="regen-form" style="margin-top: 1rem;" novalidate>
+        <div class="form-group">
+          <label for="regenCurrentPassword">Current Password <span class="required-mark">*</span></label>
+          <input type="password" id="regenCurrentPassword" required placeholder="Enter current password" />
+        </div>
+        <div id="regen-result-box" class="personal-code-box hidden">
+          <div class="personal-code-label">NEW PERSONAL CODE</div>
+          <div class="personal-code-value" id="regen-new-code">------</div>
+        </div>
+        <div style="display: flex; gap: 0.65rem; justify-content: flex-end; margin-top: 1rem;">
+          <button type="button" id="close-regen-btn" class="btn btn-outline">Close</button>
+          <button type="submit" id="submit-regen-btn" class="btn btn-primary">Regenerate &amp; Email</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <footer class="portal-footer">
+    GVMC Vote Casting Portal &bull; Educational Prototype using synthetic data and mock elections.
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/dashboard.js"></script>
+</body>
+</html>

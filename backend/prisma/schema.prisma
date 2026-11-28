@@ -1,0 +1,119 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  VOTER
+}
+
+enum FaceQualityStatus {
+  PASSED
+  FAILED
+  NOT_SUBMITTED
+}
+
+enum RegistrationStatus {
+  PENDING_VERIFICATION
+  VERIFIED
+  REJECTED
+}
+
+enum ElectionStatus {
+  UPCOMING
+  ACTIVE
+  CLOSED
+}
+
+model User {
+  id                      Int                @id @default(autoincrement())
+  firstName               String             @db.VarChar(80)
+  lastName                String             @db.VarChar(80)
+  email                   String             @unique @db.VarChar(180)
+  phoneNumber             String             @unique @db.VarChar(20)
+  cmfsCodeHash            String             @unique @db.VarChar(128)
+  cmfsCodeMasked          String             @db.VarChar(32)
+  workingBranch           String             @db.VarChar(120)
+  passwordHash            String             @db.VarChar(255)
+  faceQualityStatus       FaceQualityStatus  @default(NOT_SUBMITTED)
+  faceQualityMeta         Json?
+  personalCodeHash        String             @db.VarChar(255)
+  personalCodeEmailSentAt DateTime?
+  registrationStatus      RegistrationStatus @default(PENDING_VERIFICATION)
+  role                    UserRole           @default(VOTER)
+  createdAt               DateTime           @default(now())
+  updatedAt               DateTime           @updatedAt
+  votes                   MockVote[]
+
+  @@index([workingBranch])
+  @@index([registrationStatus])
+  @@index([faceQualityStatus])
+  @@index([createdAt])
+}
+
+model MockElection {
+  id          Int                  @id @default(autoincrement())
+  title       String               @db.VarChar(180)
+  description String               @db.Text
+  status      ElectionStatus       @default(ACTIVE)
+  startDate   DateTime
+  endDate     DateTime
+  createdAt   DateTime             @default(now())
+  options     MockElectionOption[]
+  votes       MockVote[]
+
+  @@index([status])
+}
+
+model MockElectionOption {
+  id          Int          @id @default(autoincrement())
+  electionId  Int
+  label       String       @db.VarChar(150)
+  description String       @db.VarChar(300)
+  voteCount   Int          @default(0)
+  election    MockElection @relation(fields: [electionId], references: [id], onDelete: Cascade)
+
+  @@index([electionId])
+}
+
+model MockVote {
+  id          Int          @id @default(autoincrement())
+  userId      Int
+  electionId  Int
+  receiptCode String       @unique @db.VarChar(32)
+  createdAt   DateTime     @default(now())
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  election    MockElection @relation(fields: [electionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, electionId])
+  @@index([electionId])
+}
+
+model Admin {
+  id           Int        @id @default(autoincrement())
+  username     String     @unique @db.VarChar(80)
+  fullName     String     @db.VarChar(120)
+  passwordHash String     @db.VarChar(255)
+  role         String     @default("ADMIN") @db.VarChar(30)
+  createdAt    DateTime   @default(now())
+  auditLogs    AuditLog[]
+}
+
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  adminId    Int?
+  action     String   @db.VarChar(100)
+  targetType String?  @db.VarChar(60)
+  targetId   String?  @db.VarChar(60)
+  details    Json?
+  ipAddress  String?  @db.VarChar(64)
+  createdAt  DateTime @default(now())
+  admin      Admin?   @relation(fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@index([adminId])
+  @@index([createdAt])
+}

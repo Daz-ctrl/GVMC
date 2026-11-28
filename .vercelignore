@@ -1,0 +1,6 @@
+.pgdata
+.tmp-pg-*
+tests
+.env
+*.log
+node_modules

@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GVMC Vote Casting Portal — Voter Registration</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div class="demo-banner">
+    <strong>Educational Demonstration:</strong> Fictional voter data &amp; mock elections only. Not an official GVMC election service.
+  </div>
+
+  <header class="portal-header">
+    <div class="header-inner">
+      <div class="brand">
+        <img src="/assets/emblem.jpg" alt="Portal Demonstration Emblem" class="brand-emblem" />
+        <div class="brand-text">
+          <h1>GVMC Vote Casting Portal</h1>
+          <p>Voter Demo Registration</p>
+        </div>
+      </div>
+      <nav class="header-actions">
+        <a href="/index.html" class="nav-pill">&larr; Back to Login</a>
+        <a href="/admin.html" class="nav-pill">Administrator Portal</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <div class="container-narrow">
+      <section class="card" aria-labelledby="register-title">
+        <div class="card-header">
+          <h2 id="register-title" class="card-title">Create Demo Voter Account</h2>
+          <p class="card-subtitle">
+            Complete all fields below using synthetic or demonstration details. Do not enter real government identity numbers.
+          </p>
+        </div>
+
+        <div id="register-alert" class="alert hidden" role="alert"></div>
+
+        <form id="register-form" novalidate>
+          <h3 class="section-heading">1. Personal &amp; Branch Information</h3>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="firstName">First Name <span class="required-mark">*</span></label>
+              <input type="text" id="firstName" name="firstName" placeholder="e.g., Aarav" maxlength="60" required />
+              <div class="field-error" id="error-firstName"></div>
+            </div>
+
+            <div class="form-group">
+              <label for="lastName">Last Name <span class="required-mark">*</span></label>
+              <input type="text" id="lastName" name="lastName" placeholder="e.g., Rao" maxlength="60" required />
+              <div class="field-error" id="error-lastName"></div>
+            </div>
+
+            <div class="form-group">
+              <label for="email">Gmail Address <span class="required-mark">*</span></label>
+              <input type="email" id="email" name="email" placeholder="yourname@gmail.com" maxlength="180" required />
+              <div class="field-error" id="error-email"></div>
+            </div>
+
+            <div class="form-group">
+              <label for="phoneNumber">Phone Number <span class="required-mark">*</span></label>
+              <input type="tel" id="phoneNumber" name="phoneNumber" placeholder="10-digit mobile number" maxlength="15" required />
+              <div class="field-error" id="error-phoneNumber"></div>
+            </div>
+
+            <div class="form-group">
+              <label for="cmfsCode">CMFS Code (Demo Identifier) <span class="required-mark">*</span></label>
+              <input type="text" id="cmfsCode" name="cmfsCode" placeholder="e.g., CMFS-2026A1" maxlength="20" required />
+              <div class="field-hint">Expected format: <code>CMFS-XXXX</code> (4–10 alphanumeric characters)</div>
+              <div class="field-error" id="error-cmfsCode"></div>
+            </div>
+
+            <div class="form-group">
+              <label for="workingBranch">Working Branch <span class="required-mark">*</span></label>
+              <select id="workingBranch" name="workingBranch" required>
+                <option value="">Select working branch...</option>
+                <option value="Zone 1 - Bheemili">Zone 1 - Bheemili</option>
+                <option value="Zone 2 - Madhurawada">Zone 2 - Madhurawada</option>
+                <option value="Zone 3 - Central City">Zone 3 - Central City</option>
+                <option value="Zone 4 - Dwaraka Nagar">Zone 4 - Dwaraka Nagar</option>
+                <option value="Zone 5 - Gajuwaka">Zone 5 - Gajuwaka</option>
+                <option value="Zone 6 - Malkapuram">Zone 6 - Malkapuram</option>
+                <option value="Zone 7 - Pendurthi">Zone 7 - Pendurthi</option>
+                <option value="Zone 8 - Anakapalli">Zone 8 - Anakapalli</option>
+                <option value="Head Office - Engineering">Head Office - Engineering</option>
+                <option value="Head Office - Revenue & Accounts">Head Office - Revenue &amp; Accounts</option>
+              </select>
+              <div class="field-error" id="error-workingBranch"></div>
+            </div>
+          </div>
+
+          <h3 class="section-heading">2. Face Image-Quality Verification (Privacy-Conscious Demo)</h3>
+          <div class="camera-panel">
+            <p class="field-hint" style="margin-top:0;">
+              This check verifies basic image quality only (lighting, sharpness, and centering). It does <strong>not</strong> verify real-world or biometric identity, and raw photographs are processed locally in your browser without server retention.
+            </p>
+
+            <div class="camera-stage" id="camera-stage">
+              <div id="camera-placeholder" class="camera-placeholder">
+                Click <strong>Enable Camera</strong> below and center your face inside the alignment oval.
+              </div>
+              <video id="camera-video" class="hidden" autoplay playsinline muted></video>
+              <img id="captured-preview" class="hidden" alt="Captured verification preview" />
+              <div id="face-guide-oval" class="face-guide-oval hidden"></div>
+            </div>
+            <canvas id="capture-canvas" class="hidden" width="640" height="480"></canvas>
+
+            <div class="camera-controls">
+              <button type="button" id="start-camera-btn" class="btn btn-outline btn-sm">Enable Camera</button>
+              <button type="button" id="capture-photo-btn" class="btn btn-accent btn-sm hidden">Capture Photo</button>
+              <button type="button" id="retake-photo-btn" class="btn btn-outline btn-sm hidden">Retake Photo</button>
+            </div>
+
+            <div id="quality-results" class="quality-checks hidden">
+              <div class="quality-pill" id="q-lighting">
+                <strong>Lighting</strong>
+                <span>Pending</span>
+              </div>
+              <div class="quality-pill" id="q-sharpness">
+                <strong>Sharpness</strong>
+                <span>Pending</span>
+              </div>
+              <div class="quality-pill" id="q-centering">
+                <strong>Face &amp; Centering</strong>
+                <span>Pending</span>
+              </div>
+            </div>
+
+            <div id="camera-feedback" class="alert hidden" style="margin-top: 0.75rem; margin-bottom: 0;"></div>
+
+            <label class="consent-row" for="faceConsent">
+              <input type="checkbox" id="faceConsent" name="faceConsent" />
+              <span>
+                I consent to performing a local, browser-only camera image-quality check for this educational demonstration.
+              </span>
+            </label>
+            <div class="field-error" id="error-faceVerification"></div>
+          </div>
+
+          <h3 class="section-heading">3. Account Security</h3>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="password">Password <span class="required-mark">*</span></label>
+              <div class="input-wrap">
+                <input type="password" id="password" name="password" placeholder="Create a strong password" autocomplete="new-password" required />
+                <button type="button" class="toggle-password-btn" data-toggle-password="password">Show</button>
+              </div>
+              <div class="password-rules" id="password-rules">
+                <span class="password-rule" data-rule="length">&#9675; 8+ characters</span>
+                <span class="password-rule" data-rule="upper">&#9675; Uppercase letter</span>
+                <span class="password-rule" data-rule="lower">&#9675; Lowercase letter</span>
+                <span class="password-rule" data-rule="digit">&#9675; Number</span>
+                <span class="password-rule" data-rule="special">&#9675; Special character</span>
+              </div>
+              <div class="field-error" id="error-password"></div>
+            </div>
+
+            <div class="form-group">
+              <label for="confirmPassword">Confirm Password <span class="required-mark">*</span></label>
+              <div class="input-wrap">
+                <input type="password" id="confirmPassword" name="confirmPassword" placeholder="Re-enter password" autocomplete="new-password" required />
+                <button type="button" class="toggle-password-btn" data-toggle-password="confirmPassword">Show</button>
+              </div>
+              <div class="field-error" id="error-confirmPassword"></div>
+            </div>
+          </div>
+
+          <div style="margin-top: 1.5rem; display: flex; gap: 0.75rem; justify-content: flex-end; flex-wrap: wrap;">
+            <a href="/index.html" class="btn btn-outline">Cancel</a>
+            <button type="submit" id="register-submit-btn" class="btn btn-primary">Create Account</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <!-- Successful Registration Popup Modal -->
+  <div id="registration-success-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="success-modal-title">
+    <div class="modal-dialog">
+      <div style="text-align: center;">
+        <div class="badge badge-success" style="margin-bottom: 0.6rem;">Registration Complete</div>
+        <h2 id="success-modal-title" class="card-title" style="font-size: 1.4rem;">Account Successfully Created!</h2>
+        <p class="card-subtitle" style="margin-top: 0.4rem;">Your account has been successfully registered.</p>
+      </div>
+
+      <div class="personal-code-box">
+        <div class="personal-code-label">PERSONAL CODE: <span id="modal-code-inline"></span></div>
+        <div class="personal-code-value" id="modal-personal-code">------</div>
+        <button type="button" id="copy-code-btn" class="btn btn-outline btn-sm">Copy Personal Code</button>
+      </div>
+
+      <p style="font-size: 0.88rem; color: var(--slate-700); text-align: center; margin: 0.5rem 0 1rem;">
+        Keep this code safe. You will need it during the mock voting process.
+      </p>
+
+      <div id="email-delivery-alert" class="alert hidden"></div>
+
+      <div style="display: flex; flex-direction: column; gap: 0.6rem;">
+        <button type="button" id="send-email-btn" class="btn btn-accent btn-block">Send this to my email</button>
+        <button type="button" id="close-success-modal-btn" class="btn btn-primary btn-block">Continue to Login</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="portal-footer">
+    GVMC Vote Casting Portal &bull; Educational Prototype using synthetic data and mock elections. Do not submit real government credentials.
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/register.js"></script>
+</body>
+</html>

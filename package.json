@@ -1,0 +1,38 @@
+{
+  "name": "gvmc-vote-portal",
+  "version": "1.0.0",
+  "description": "GVMC Vote Casting Portal - Educational Mock Municipal Voting Platform",
+  "main": "backend/server.js",
+  "scripts": {
+    "start": "node backend/server.js",
+    "dev": "node --watch backend/server.js",
+    "dev:local": "node backend/dev-runner.js",
+    "postinstall": "npx prisma generate --schema=backend/prisma/schema.prisma",
+    "vercel-build": "node scripts/vercel-build.js",
+    "prisma:generate": "npx prisma generate --schema=backend/prisma/schema.prisma",
+    "prisma:migrate": "npx prisma migrate dev --schema=backend/prisma/schema.prisma",
+    "prisma:deploy": "npx prisma migrate deploy --schema=backend/prisma/schema.prisma",
+    "prisma:seed": "node backend/prisma/seed.js",
+    "test:e2e": "node tests/e2e.test.js"
+  },
+  "prisma": {
+    "schema": "backend/prisma/schema.prisma",
+    "seed": "node backend/prisma/seed.js"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.5.0",
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^16.4.7",
+    "exceljs": "^4.4.0",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "nodemailer": "^6.10.0",
+    "prisma": "^6.5.0"
+  },
+  "devDependencies": {
+    "embedded-postgres": "^17.2.0-beta.2"
+  }
+}

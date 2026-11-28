@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GVMC Vote Casting Portal — Administrator Portal</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div class="demo-banner">
+    <strong>Educational Demonstration:</strong> Administrative console for fictional voter registrations &amp; mock elections only.
+  </div>
+
+  <header class="portal-header">
+    <div class="header-inner">
+      <div class="brand">
+        <img src="/assets/emblem.jpg" alt="Portal Demonstration Emblem" class="brand-emblem" />
+        <div class="brand-text">
+          <h1>GVMC Vote Casting Portal</h1>
+          <p>Administrator Console</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <a href="/index.html" class="nav-pill" id="back-to-voter-link">&larr; Voter Login</a>
+        <span id="admin-user-pill" class="nav-pill hidden">Admin</span>
+        <button type="button" id="admin-logout-btn" class="btn btn-outline btn-sm hidden">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <!-- Admin Login View -->
+    <div id="admin-login-view" class="auth-wrapper">
+      <section class="card auth-card" aria-labelledby="admin-login-title">
+        <div class="card-header">
+          <div class="badge badge-info" style="margin-bottom: 0.5rem;">Restricted Access</div>
+          <h2 id="admin-login-title" class="card-title">Administrator Sign In</h2>
+          <p class="card-subtitle">Authorized administrators only. All administrative actions are audit-logged.</p>
+        </div>
+
+        <div id="admin-login-alert" class="alert hidden" role="alert"></div>
+
+        <form id="admin-login-form" novalidate>
+          <div class="form-group">
+            <label for="adminUsername">Administrator Username <span class="required-mark">*</span></label>
+            <input type="text" id="adminUsername" name="username" placeholder="Enter admin username" autocomplete="username" required />
+            <div class="field-error" id="error-username"></div>
+          </div>
+
+          <div class="form-group">
+            <label for="adminPassword">Password <span class="required-mark">*</span></label>
+            <div class="input-wrap">
+              <input type="password" id="adminPassword" name="password" placeholder="Enter admin password" autocomplete="current-password" required />
+              <button type="button" class="toggle-password-btn" data-toggle-password="adminPassword">Show</button>
+            </div>
+            <div class="field-error" id="error-password"></div>
+          </div>
+
+          <button type="submit" id="admin-login-btn" class="btn btn-primary btn-block">Sign In as Administrator</button>
+        </form>
+      </section>
+    </div>
+
+    <!-- Admin Dashboard View -->
+    <div id="admin-dashboard-view" class="container hidden">
+      <div id="admin-dash-alert" class="alert hidden" role="alert"></div>
+
+      <!-- KPI Cards -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Total Registered Demo Accounts</div>
+          <div class="stat-value" id="stat-total-users">0</div>
+          <div class="stat-meta" id="stat-verified-count">0 Verified</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Total Mock Votes Submitted</div>
+          <div class="stat-value" id="stat-total-votes">0</div>
+          <div class="stat-meta" id="stat-active-election">Active Mock Poll</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Pending Verification</div>
+          <div class="stat-value" id="stat-pending-users">0</div>
+          <div class="stat-meta" id="stat-rejected-count">0 Rejected</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Registration Statistics</div>
+          <div class="stat-value" id="stat-face-passed" style="font-size: 1.25rem;">0 Passed</div>
+          <div class="stat-meta" id="stat-face-summary">0 Failed &bull; 0 Not Submitted</div>
+        </div>
+      </div>
+
+      <!-- Registered Users Section -->
+      <section class="card" style="margin-bottom: 1.5rem;">
+        <div class="toolbar">
+          <div>
+            <h2 class="card-title" style="font-size: 1.2rem;">Registered Demo Accounts</h2>
+            <p class="card-subtitle">Privacy-protected overview. Biometric photographs and vote choices are never stored or exported.</p>
+          </div>
+          <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
+            <button type="button" id="refresh-table-btn" class="btn btn-outline btn-sm">Refresh</button>
+            <button type="button" id="export-excel-btn" class="btn btn-accent btn-sm">Export to Excel (.xlsx)</button>
+          </div>
+        </div>
+
+        <div class="toolbar" style="margin-bottom: 1rem;">
+          <div class="filter-group">
+            <input type="text" id="filter-search" placeholder="Search ID, name, Gmail, phone, or CMFS..." />
+            <select id="filter-branch">
+              <option value="ALL">All Working Branches</option>
+            </select>
+            <select id="filter-status">
+              <option value="ALL">All Statuses</option>
+              <option value="PENDING_VERIFICATION">Pending Verification</option>
+              <option value="VERIFIED">Verified</option>
+              <option value="REJECTED">Rejected</option>
+            </select>
+            <select id="filter-limit">
+              <option value="10">10 / page</option>
+              <option value="25">25 / page</option>
+              <option value="50">50 / page</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th class="sortable" data-sort="id">ID <span class="sort-ind"></span></th>
+                <th class="sortable" data-sort="firstName">First Name <span class="sort-ind"></span></th>
+                <th class="sortable" data-sort="lastName">Last Name <span class="sort-ind"></span></th>
+                <th>Gmail</th>
+                <th>Phone Number</th>
+                <th>CMFS Code</th>
+                <th class="sortable" data-sort="workingBranch">Working Branch <span class="sort-ind"></span></th>
+                <th class="sortable" data-sort="faceQualityStatus">Face Verification <span class="sort-ind"></span></th>
+                <th class="sortable" data-sort="createdAt">Registration Date <span class="sort-ind"></span></th>
+                <th class="sortable" data-sort="registrationStatus">Status <span class="sort-ind"></span></th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="users-table-body">
+              <tr>
+                <td colspan="11" style="text-align: center; padding: 2rem;">Loading registered accounts...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pagination-bar">
+          <div id="pagination-info">Showing 0 records</div>
+          <div class="pagination-controls">
+            <button type="button" id="prev-page-btn" class="btn btn-outline btn-sm">Previous</button>
+            <span id="page-indicator" style="padding: 0 0.5rem; font-weight: 600;">Page 1 of 1</span>
+            <button type="button" id="next-page-btn" class="btn btn-outline btn-sm">Next</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Branch Breakdown & Audit Logs -->
+      <div class="dashboard-grid">
+        <section class="card">
+          <h3 class="card-title" style="font-size: 1.05rem;">Registrations by Working Branch</h3>
+          <div id="branch-stats-list" style="margin-top: 0.9rem;"></div>
+        </section>
+
+        <section class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h3 class="card-title" style="font-size: 1.05rem;">Recent Administrator Audit Logs</h3>
+            <button type="button" id="refresh-audit-btn" class="btn btn-outline btn-sm">Reload</button>
+          </div>
+          <div id="audit-logs-list" style="margin-top: 0.9rem; max-height: 290px; overflow-y: auto;"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- Account Details Modal -->
+  <div id="user-detail-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="detail-modal-title">
+    <div class="modal-dialog">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem;">
+        <div>
+          <h2 id="detail-modal-title" class="card-title">Account Details</h2>
+          <p class="card-subtitle">Permitted registration record (no biometric photo or vote choice stored).</p>
+        </div>
+        <button type="button" id="close-detail-x" class="btn btn-outline btn-sm">&times;</button>
+      </div>
+
+      <div id="detail-alert" class="alert hidden" style="margin-top: 0.85rem;"></div>
+
+      <dl class="detail-list" id="detail-fields" style="margin-top: 1rem;"></dl>
+
+      <div style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--slate-200);">
+        <label for="detail-status-select" style="display:block; margin-bottom: 0.45rem;">Update Registration Status</label>
+        <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
+          <select id="detail-status-select" style="flex: 1;">
+            <option value="PENDING_VERIFICATION">Pending Verification</option>
+            <option value="VERIFIED">Verified</option>
+            <option value="REJECTED">Rejected</option>
+          </select>
+          <button type="button" id="save-status-btn" class="btn btn-primary btn-sm">Update Status</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export Confirmation Modal -->
+  <div id="export-confirm-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="export-modal-title">
+    <div class="modal-dialog">
+      <h2 id="export-modal-title" class="card-title">Confirm Excel Export (.xlsx)</h2>
+      <p class="card-subtitle" style="margin-top: 0.45rem;">
+        You are about to export permitted registration records matching your current filters.
+      </p>
+
+      <div class="alert alert-info" style="margin-top: 1rem;">
+        <div id="export-scope-summary" style="font-weight: 600;"></div>
+        <div style="font-size: 0.82rem; margin-top: 0.35rem;">
+          Included columns: ID, First Name, Last Name, Gmail, Phone Number, CMFS Code (Masked), Working Branch, Face Verification Status, Registration Date, and Status.<br />
+          Excluded for privacy: Passwords, Personal Codes, Biometric Images, and Mock Vote Selections.
+        </div>
+      </div>
+
+      <div style="display: flex; gap: 0.65rem; justify-content: flex-end; margin-top: 1rem;">
+        <button type="button" id="cancel-export-btn" class="btn btn-outline">Cancel</button>
+        <button type="button" id="confirm-export-btn" class="btn btn-accent">Confirm &amp; Download .xlsx</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="portal-footer">
+    GVMC Vote Casting Portal &bull; Educational Prototype Administrator Console.
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/admin.js"></script>
+</body>
+</html>

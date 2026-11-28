@@ -1,0 +1,21 @@
+const express = require('express');
+const adminController = require('../controllers/adminController');
+const { requireRole } = require('../middleware/authMiddleware');
+const { loginLimiter } = require('../middleware/rateLimitMiddleware');
+
+const router = express.Router();
+
+router.post('/login', loginLimiter, adminController.adminLogin);
+
+router.use(requireRole('ADMIN'));
+
+router.get('/session', adminController.getAdminSession);
+router.post('/logout', adminController.adminLogout);
+router.get('/stats', adminController.getDashboardStats);
+router.get('/users', adminController.listUsers);
+router.get('/users/export', adminController.exportUsersExcel);
+router.get('/users/:id', adminController.getUserDetails);
+router.patch('/users/:id/status', adminController.updateUserStatus);
+router.get('/audit-logs', adminController.getAuditLogs);
+
+module.exports = router;

@@ -1,0 +1,495 @@
+const prisma = require('../config/prisma');
+const { verifySecret } = require('../services/cryptoService');
+const { buildRegistrationsWorkbook } = require('../services/excelService');
+const { logAdminAction } = require('../services/auditService');
+const { signSessionToken, setSessionCookie, clearSessionCookie } = require('../middleware/authMiddleware');
+const { getOrIssueCsrfToken } = require('../middleware/csrfMiddleware');
+const { WORKING_BRANCHES } = require('../middleware/validationMiddleware');
+
+const ALLOWED_SORT_FIELDS = new Set([
+  'id',
+  'firstName',
+  'lastName',
+  'workingBranch',
+  'faceQualityStatus',
+  'createdAt',
+  'registrationStatus',
+]);
+
+const ALLOWED_STATUS_FILTERS = new Set(['PENDING_VERIFICATION', 'VERIFIED', 'REJECTED']);
+
+function buildUserWhereClause({ search, branch, status }) {
+  const where = {};
+
+  if (branch && branch !== 'ALL' && WORKING_BRANCHES.includes(branch)) {
+    where.workingBranch = branch;
+  }
+
+  if (status && status !== 'ALL' && ALLOWED_STATUS_FILTERS.has(status)) {
+    where.registrationStatus = status;
+  }
+
+  if (search && typeof search === 'string' && search.trim().length > 0) {
+    const q = search.trim();
+    const orConditions = [
+      { firstName: { contains: q, mode: 'insensitive' } },
+      { lastName: { contains: q, mode: 'insensitive' } },
+      { email: { contains: q, mode: 'insensitive' } },
+      { phoneNumber: { contains: q, mode: 'insensitive' } },
+      { cmfsCodeMasked: { contains: q, mode: 'insensitive' } },
+    ];
+    if (/^\d+$/.test(q)) {
+      const numericId = Number(q);
+      if (Number.isSafeInteger(numericId) && numericId > 0 && numericId <= 2147483647) {
+        orConditions.push({ id: numericId });
+      }
+    }
+    where.OR = orConditions;
+  }
+
+  return where;
+}
+
+function resolveOrderBy(sortBy, sortDir) {
+  const field = ALLOWED_SORT_FIELDS.has(sortBy) ? sortBy : 'createdAt';
+  const direction = sortDir === 'asc' ? 'asc' : 'desc';
+  return { [field]: direction };
+}
+
+async function adminLogin(req, res) {
+  try {
+    const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+
+    if (!username || !password) {
+      return res.status(400).json({ error: 'Administrator username and password are required.' });
+    }
+
+    const admin = await prisma.admin.findUnique({
+      where: { username },
+      select: {
+        id: true,
+        username: true,
+        fullName: true,
+        passwordHash: true,
+        role: true,
+      },
+    });
+
+    const isValid = admin ? await verifySecret(password, admin.passwordHash) : false;
+    if (!admin || !isValid) {
+      await logAdminAction({
+        adminId: admin ? admin.id : null,
+        action: 'ADMIN_LOGIN_FAILED',
+        targetType: 'Admin',
+        targetId: username,
+        details: { reason: 'Invalid credentials' },
+        req,
+      });
+      return res.status(401).json({ error: 'Invalid administrator credentials.' });
+    }
+
+    const token = signSessionToken({
+      sub: admin.id,
+      role: 'ADMIN',
+      username: admin.username,
+    });
+
+    setSessionCookie(res, token);
+    getOrIssueCsrfToken(req, res);
+
+    await logAdminAction({
+      adminId: admin.id,
+      action: 'ADMIN_LOGIN_SUCCESS',
+      targetType: 'Admin',
+      targetId: admin.id,
+      req,
+    });
+
+    return res.json({
+      message: 'Administrator authenticated successfully.',
+      admin: {
+        id: admin.id,
+        username: admin.username,
+        fullName: admin.fullName,
+        role: admin.role,
+      },
+    });
+  } catch (err) {
+    console.error('Admin login error:', err);
+    return res.status(500).json({ error: 'Administrator authentication failed.' });
+  }
+}
+
+async function adminLogout(req, res) {
+  if (req.admin) {
+    await logAdminAction({
+      adminId: req.admin.id,
+      action: 'ADMIN_LOGOUT',
+      targetType: 'Admin',
+      targetId: req.admin.id,
+      req,
+    });
+  }
+  clearSessionCookie(res);
+  return res.json({ message: 'Administrator logged out successfully.' });
+}
+
+function getAdminSession(req, res) {
+  return res.json({ admin: req.admin });
+}
+
+async function getDashboardStats(req, res) {
+  try {
+    const [
+      totalRegisteredUsers,
+      totalMockVotes,
+      totalPendingVerification,
+      totalVerified,
+      totalRejected,
+      faceGroup,
+      branchGroup,
+      activeElection,
+    ] = await Promise.all([
+      prisma.user.count(),
+      prisma.mockVote.count(),
+      prisma.user.count({ where: { registrationStatus: 'PENDING_VERIFICATION' } }),
+      prisma.user.count({ where: { registrationStatus: 'VERIFIED' } }),
+      prisma.user.count({ where: { registrationStatus: 'REJECTED' } }),
+      prisma.user.groupBy({
+        by: ['faceQualityStatus'],
+        _count: { _all: true },
+      }),
+      prisma.user.groupBy({
+        by: ['workingBranch'],
+        _count: { _all: true },
+        orderBy: { _count: { workingBranch: 'desc' } },
+      }),
+      prisma.mockElection.findFirst({
+        where: { status: 'ACTIVE' },
+        select: {
+          id: true,
+          title: true,
+          status: true,
+          _count: { select: { votes: true } },
+        },
+      }),
+    ]);
+
+    const faceQualityBreakdown = {
+      PASSED: 0,
+      FAILED: 0,
+      NOT_SUBMITTED: 0,
+    };
+    for (const row of faceGroup) {
+      faceQualityBreakdown[row.faceQualityStatus] = row._count._all;
+    }
+
+    const branchDistribution = branchGroup.map((row) => ({
+      branch: row.workingBranch,
+      count: row._count._all,
+    }));
+
+    return res.json({
+      stats: {
+        totalRegisteredUsers,
+        totalMockVotes,
+        totalPendingVerification,
+        totalVerified,
+        totalRejected,
+        faceQualityBreakdown,
+        branchDistribution,
+        activeElection: activeElection
+          ? {
+              id: activeElection.id,
+              title: activeElection.title,
+              status: activeElection.status,
+              totalVotes: activeElection._count.votes,
+            }
+          : null,
+      },
+      branches: WORKING_BRANCHES,
+    });
+  } catch (err) {
+    console.error('Admin stats error:', err);
+    return res.status(500).json({ error: 'Unable to load administrator statistics.' });
+  }
+}
+
+async function listUsers(req, res) {
+  try {
+    const {
+      search = '',
+      branch = 'ALL',
+      status = 'ALL',
+      sortBy = 'createdAt',
+      sortDir = 'desc',
+    } = req.query;
+
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 10));
+    const skip = (page - 1) * limit;
+
+    const where = buildUserWhereClause({ search, branch, status });
+    const orderBy = resolveOrderBy(sortBy, sortDir);
+
+    const [totalCount, users] = await Promise.all([
+      prisma.user.count({ where }),
+      prisma.user.findMany({
+        where,
+        orderBy,
+        skip,
+        take: limit,
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          email: true,
+          phoneNumber: true,
+          cmfsCodeMasked: true,
+          workingBranch: true,
+          faceQualityStatus: true,
+          registrationStatus: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      }),
+    ]);
+
+    return res.json({
+      users,
+      pagination: {
+        page,
+        limit,
+        totalCount,
+        totalPages: Math.max(1, Math.ceil(totalCount / limit)),
+      },
+    });
+  } catch (err) {
+    console.error('Admin list users error:', err);
+    return res.status(500).json({ error: 'Failed to retrieve registered accounts.' });
+  }
+}
+
+async function getUserDetails(req, res) {
+  try {
+    const userId = Number.parseInt(req.params.id, 10);
+    if (!Number.isInteger(userId) || userId <= 0) {
+      return res.status(400).json({ error: 'Invalid user ID.' });
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        phoneNumber: true,
+        cmfsCodeMasked: true,
+        workingBranch: true,
+        faceQualityStatus: true,
+        faceQualityMeta: true,
+        registrationStatus: true,
+        personalCodeEmailSentAt: true,
+        role: true,
+        createdAt: true,
+        updatedAt: true,
+        _count: {
+          select: { votes: true },
+        },
+      },
+    });
+
+    if (!user) {
+      return res.status(404).json({ error: 'Registered account not found.' });
+    }
+
+    await logAdminAction({
+      adminId: req.admin.id,
+      action: 'ADMIN_VIEW_USER_DETAILS',
+      targetType: 'User',
+      targetId: user.id,
+      req,
+    });
+
+    return res.json({
+      user: {
+        id: user.id,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        email: user.email,
+        phoneNumber: user.phoneNumber,
+        cmfsCodeMasked: user.cmfsCodeMasked,
+        workingBranch: user.workingBranch,
+        faceQualityStatus: user.faceQualityStatus,
+        faceQualityMeta: user.faceQualityMeta,
+        registrationStatus: user.registrationStatus,
+        personalCodeEmailSentAt: user.personalCodeEmailSentAt,
+        role: user.role,
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt,
+        hasCastMockVote: user._count.votes > 0,
+      },
+    });
+  } catch (err) {
+    console.error('Admin get user details error:', err);
+    return res.status(500).json({ error: 'Failed to retrieve account details.' });
+  }
+}
+
+async function updateUserStatus(req, res) {
+  try {
+    const userId = Number.parseInt(req.params.id, 10);
+    const nextStatus = typeof req.body?.registrationStatus === 'string' ? req.body.registrationStatus.trim() : '';
+
+    if (!Number.isInteger(userId) || userId <= 0) {
+      return res.status(400).json({ error: 'Invalid user ID.' });
+    }
+    if (!ALLOWED_STATUS_FILTERS.has(nextStatus)) {
+      return res.status(400).json({ error: 'Invalid registration status value.' });
+    }
+
+    const existing = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, registrationStatus: true },
+    });
+
+    if (!existing) {
+      return res.status(404).json({ error: 'Registered account not found.' });
+    }
+
+    const updated = await prisma.user.update({
+      where: { id: userId },
+      data: { registrationStatus: nextStatus },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        registrationStatus: true,
+        updatedAt: true,
+      },
+    });
+
+    await logAdminAction({
+      adminId: req.admin.id,
+      action: 'ADMIN_UPDATE_USER_STATUS',
+      targetType: 'User',
+      targetId: userId,
+      details: {
+        previousStatus: existing.registrationStatus,
+        newStatus: nextStatus,
+      },
+      req,
+    });
+
+    return res.json({
+      message: 'Account registration status updated.',
+      user: updated,
+    });
+  } catch (err) {
+    console.error('Admin update status error:', err);
+    return res.status(500).json({ error: 'Failed to update account status.' });
+  }
+}
+
+async function exportUsersExcel(req, res) {
+  try {
+    const {
+      search = '',
+      branch = 'ALL',
+      status = 'ALL',
+      sortBy = 'id',
+      sortDir = 'asc',
+    } = req.query;
+
+    const where = buildUserWhereClause({ search, branch, status });
+    const orderBy = resolveOrderBy(sortBy, sortDir);
+
+    const users = await prisma.user.findMany({
+      where,
+      orderBy,
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        phoneNumber: true,
+        cmfsCodeMasked: true,
+        workingBranch: true,
+        faceQualityStatus: true,
+        registrationStatus: true,
+        createdAt: true,
+      },
+    });
+
+    const buffer = await buildRegistrationsWorkbook(users, req.admin.username);
+
+    await logAdminAction({
+      adminId: req.admin.id,
+      action: 'ADMIN_EXPORT_EXCEL',
+      targetType: 'UserExport',
+      details: {
+        exportedCount: users.length,
+        filters: { search: search ? '[REDACTED_QUERY]' : '', branch, status },
+      },
+      req,
+    });
+
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    );
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="gvmc-demo-registrations-${dateStamp}.xlsx"`
+    );
+    return res.send(Buffer.from(buffer));
+  } catch (err) {
+    console.error('Excel export error:', err);
+    return res.status(500).json({ error: 'Failed to generate Excel export.' });
+  }
+}
+
+async function getAuditLogs(req, res) {
+  try {
+    const logs = await prisma.auditLog.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 30,
+      include: {
+        admin: {
+          select: { username: true },
+        },
+      },
+    });
+
+    return res.json({
+      logs: logs.map((entry) => ({
+        id: entry.id,
+        adminUsername: entry.admin?.username || 'System',
+        action: entry.action,
+        targetType: entry.targetType,
+        targetId: entry.targetId,
+        details: entry.details,
+        ipAddress: entry.ipAddress,
+        createdAt: entry.createdAt,
+      })),
+    });
+  } catch (err) {
+    console.error('Audit logs error:', err);
+    return res.status(500).json({ error: 'Failed to load audit logs.' });
+  }
+}
+
+module.exports = {
+  adminLogin,
+  adminLogout,
+  getAdminSession,
+  getDashboardStats,
+  listUsers,
+  getUserDetails,
+  updateUserStatus,
+  exportUsersExcel,
+  getAuditLogs,
+};

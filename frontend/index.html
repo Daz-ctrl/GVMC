@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GVMC Vote Casting Portal — Login</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div class="demo-banner">
+    <strong>Educational Demonstration:</strong> Fictional voter data &amp; mock elections only. Not an official GVMC election service.
+  </div>
+
+  <header class="portal-header">
+    <div class="header-inner">
+      <div class="brand">
+        <img src="/assets/emblem.jpg" alt="Portal Demonstration Emblem" class="brand-emblem" />
+        <div class="brand-text">
+          <h1>GVMC Vote Casting Portal</h1>
+          <p>Municipal Mock Election Demonstration</p>
+        </div>
+      </div>
+      <nav class="header-actions">
+        <a href="/register.html" class="nav-pill">Voter Registration</a>
+        <a href="/admin.html" class="nav-pill">Administrator Portal</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <div class="auth-wrapper">
+      <section class="card auth-card" aria-labelledby="login-title">
+        <div class="card-header">
+          <h2 id="login-title" class="card-title">Voter Sign In</h2>
+          <p class="card-subtitle">Sign in with your registered phone number and password to access the mock voting dashboard.</p>
+        </div>
+
+        <div id="login-alert" class="alert hidden" role="alert"></div>
+
+        <form id="voter-login-form" novalidate>
+          <div class="form-group">
+            <label for="phoneNumber">Phone Number <span class="required-mark">*</span></label>
+            <input
+              type="tel"
+              id="phoneNumber"
+              name="phoneNumber"
+              placeholder="Enter 10-digit phone number"
+              autocomplete="tel"
+              maxlength="15"
+              required
+            />
+            <div class="field-error" id="error-phoneNumber"></div>
+          </div>
+
+          <div class="form-group">
+            <label for="password">Password <span class="required-mark">*</span></label>
+            <div class="input-wrap">
+              <input
+                type="password"
+                id="password"
+                name="password"
+                placeholder="Enter your password"
+                autocomplete="current-password"
+                required
+              />
+              <button type="button" class="toggle-password-btn" data-toggle-password="password">Show</button>
+            </div>
+            <div class="field-error" id="error-password"></div>
+          </div>
+
+          <button type="submit" id="login-submit-btn" class="btn btn-primary btn-block">Login</button>
+        </form>
+
+        <div class="auth-footer-links">
+          <span>Not registered? <a href="/register.html">Register here</a></span>
+          <a href="/admin.html">Admin Login &rarr;</a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="portal-footer">
+    GVMC Vote Casting Portal &bull; Educational Prototype using synthetic data and mock elections. Do not submit real government credentials.
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/login.js"></script>
+</body>
+</html>

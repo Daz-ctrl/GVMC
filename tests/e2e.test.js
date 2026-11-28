@@ -1,0 +1,339 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { execSync } = require('node:child_process');
+const ExcelJS = require('exceljs');
+const EmbeddedPostgres = require('embedded-postgres').default;
+
+class CookieClient {
+  constructor(baseUrl) {
+    this.baseUrl = baseUrl;
+    this.cookies = new Map();
+  }
+
+  _updateCookies(response) {
+    const setCookieHeaders = response.headers.getSetCookie
+      ? response.headers.getSetCookie()
+      : [];
+    for (const raw of setCookieHeaders) {
+      const [pair] = raw.split(';');
+      const eqIdx = pair.indexOf('=');
+      if (eqIdx === -1) continue;
+      const name = pair.slice(0, eqIdx).trim();
+      const val = pair.slice(eqIdx + 1).trim();
+      if (!val) {
+        this.cookies.delete(name);
+      } else {
+        this.cookies.set(name, val);
+      }
+    }
+  }
+
+  _cookieHeader() {
+    return Array.from(this.cookies.entries())
+      .map(([k, v]) => `${k}=${v}`)
+      .join('; ');
+  }
+
+  async ensureCsrf() {
+    const res = await this.rawRequest('GET', '/api/auth/csrf-token');
+    const json = await res.json();
+    return json.csrfToken;
+  }
+
+  async rawRequest(method, urlPath, body = null, extraHeaders = {}) {
+    const headers = { ...extraHeaders };
+    const cookieStr = this._cookieHeader();
+    if (cookieStr) headers.Cookie = cookieStr;
+
+    if (body !== null && !(body instanceof Buffer)) {
+      headers['Content-Type'] = 'application/json';
+    }
+
+    const res = await fetch(`${this.baseUrl}${urlPath}`, {
+      method,
+      headers,
+      body: body !== null && !(body instanceof Buffer) ? JSON.stringify(body) : body,
+    });
+    this._updateCookies(res);
+    return res;
+  }
+
+  async request(method, urlPath, body = null) {
+    const headers = {};
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase())) {
+      const csrf = this.cookies.get('gvmc_csrf') || (await this.ensureCsrf());
+      headers['X-CSRF-Token'] = csrf;
+    }
+    return this.rawRequest(method, urlPath, body, headers);
+  }
+}
+
+async function runTests() {
+  const dbDir = path.resolve(__dirname, '../.tmp-pg-e2e');
+  fs.rmSync(dbDir, { recursive: true, force: true });
+
+  const pg = new EmbeddedPostgres({
+    databaseDir: dbDir,
+    user: 'postgres',
+    password: 'e2e_test_password',
+    port: 54399,
+    persistent: false,
+  });
+
+  await pg.initialise();
+  await pg.start();
+
+  let server = null;
+  let prisma = null;
+
+  try {
+    await pg.createDatabase('gvmc_vote_portal_e2e');
+    const databaseUrl = 'postgresql://postgres:e2e_test_password@localhost:54399/gvmc_vote_portal_e2e?schema=public';
+    process.env.DATABASE_URL = databaseUrl;
+    process.env.NODE_ENV = 'test';
+    process.env.DISABLE_RATE_LIMIT = 'true';
+
+    execSync('npx prisma migrate deploy --schema=backend/prisma/schema.prisma', {
+      stdio: 'inherit',
+      env: { ...process.env, DATABASE_URL: databaseUrl },
+    });
+
+    prisma = require('../backend/config/prisma');
+    const { seedDatabase } = require('../backend/prisma/seed');
+    await seedDatabase();
+
+    const { createApp } = require('../backend/server');
+    const app = createApp();
+    await new Promise((resolve) => {
+      server = app.listen(0, '127.0.0.1', resolve);
+    });
+
+    const port = server.address().port;
+    const baseUrl = `http://127.0.0.1:${port}`;
+    console.log(`E2E server listening on ${baseUrl}`);
+
+    const voter = new CookieClient(baseUrl);
+    const admin = new CookieClient(baseUrl);
+
+    // 1. Health & Static frontend pages
+    const healthRes = await voter.rawRequest('GET', '/api/health');
+    assert.equal(healthRes.status, 200);
+
+    for (const page of ['/', '/register.html', '/dashboard.html', '/admin.html']) {
+      const htmlRes = await voter.rawRequest('GET', page);
+      assert.equal(htmlRes.status, 200, `Expected ${page} to load`);
+    }
+
+    // 2. CSRF protection rejects POST without token
+    const noCsrfRes = await voter.rawRequest('POST', '/api/auth/login', {
+      phoneNumber: '9000010001',
+      password: 'DemoUser@2026',
+    });
+    assert.equal(noCsrfRes.status, 403);
+
+    // 3. Registration validation checks (invalid inputs & failed face quality)
+    await voter.ensureCsrf();
+    const badRegRes = await voter.request('POST', '/api/auth/register', {
+      firstName: 'A',
+      lastName: '',
+      email: 'not-an-email',
+      phoneNumber: '123',
+      cmfsCode: 'BAD',
+      workingBranch: 'Unknown Branch',
+      password: 'weak',
+      confirmPassword: 'different',
+      faceVerification: {
+        status: 'FAILED',
+        consent: false,
+        metrics: { brightness: 15, sharpness: 5, centered: false },
+      },
+    });
+    assert.equal(badRegRes.status, 400);
+    const badRegJson = await badRegRes.json();
+    assert.ok(badRegJson.fieldErrors.firstName);
+    assert.ok(badRegJson.fieldErrors.email);
+    assert.ok(badRegJson.fieldErrors.phoneNumber);
+    assert.ok(badRegJson.fieldErrors.cmfsCode);
+    assert.ok(badRegJson.fieldErrors.password);
+    assert.ok(badRegJson.fieldErrors.confirmPassword);
+    assert.ok(badRegJson.fieldErrors.faceVerification);
+
+    // 4. Successful registration
+    const validRegPayload = {
+      firstName: 'Surya',
+      lastName: 'Kiran',
+      email: 'surya.kiran.demo@gmail.com',
+      phoneNumber: '9876543210',
+      cmfsCode: 'CMFS-2026Z9',
+      workingBranch: 'Zone 1 - Bheemili',
+      password: 'StrongPass@2026',
+      confirmPassword: 'StrongPass@2026',
+      faceVerification: {
+        status: 'PASSED',
+        consent: true,
+        metrics: { brightness: 142, sharpness: 75, centered: true, faceCoverage: 0.32 },
+      },
+    };
+    const regRes = await voter.request('POST', '/api/auth/register', validRegPayload);
+    assert.equal(regRes.status, 201);
+    const regJson = await regRes.json();
+    assert.equal(regJson.title, 'Account Successfully Created!');
+    assert.match(regJson.personalCode, /^\d{6}$/);
+    assert.ok(regJson.emailDeliveryToken);
+
+    // Verify plaintext password & personal code are NOT stored in DB
+    const dbUser = await prisma.user.findUnique({ where: { id: regJson.user.id } });
+    assert.notEqual(dbUser.passwordHash, validRegPayload.password);
+    assert.notEqual(dbUser.personalCodeHash, regJson.personalCode);
+    assert.equal(dbUser.cmfsCodeMasked, 'CMFS-****Z9');
+    assert.equal(dbUser.faceQualityStatus, 'PASSED');
+
+    // 5. Duplicate rejection (phone & email)
+    const dupRes = await voter.request('POST', '/api/auth/register', validRegPayload);
+    assert.equal(dupRes.status, 409);
+    const dupJson = await dupRes.json();
+    assert.ok(dupJson.fieldErrors.email);
+    assert.ok(dupJson.fieldErrors.phoneNumber);
+    assert.ok(dupJson.fieldErrors.cmfsCode);
+
+    // 6. Send Personal Code email (and verify single-use control)
+    const emailRes = await voter.request('POST', '/api/auth/send-personal-code-email', {
+      emailDeliveryToken: regJson.emailDeliveryToken,
+    });
+    assert.equal(emailRes.status, 200);
+    const replayEmailRes = await voter.request('POST', '/api/auth/send-personal-code-email', {
+      emailDeliveryToken: regJson.emailDeliveryToken,
+    });
+    assert.equal(replayEmailRes.status, 409);
+
+    // 7. Voter login (invalid then valid)
+    const badLoginRes = await voter.request('POST', '/api/auth/login', {
+      phoneNumber: '9876543210',
+      password: 'WrongPassword@1',
+    });
+    assert.equal(badLoginRes.status, 401);
+
+    const loginRes = await voter.request('POST', '/api/auth/login', {
+      phoneNumber: '9876543210',
+      password: validRegPayload.password,
+    });
+    assert.equal(loginRes.status, 200);
+    assert.ok(voter.cookies.get('gvmc_session'));
+
+    // 8. Voter dashboard & mock voting
+    const dashRes = await voter.request('GET', '/api/voter/dashboard');
+    assert.equal(dashRes.status, 200);
+    const dashJson = await dashRes.json();
+    assert.equal(dashJson.voter.firstName, 'Surya');
+    assert.equal(dashJson.election.hasVoted, false);
+    assert.ok(dashJson.election.options.length >= 2);
+
+    const electionId = dashJson.election.id;
+    const optionId = dashJson.election.options[0].id;
+
+    // Wrong personal code fails
+    const badVoteRes = await voter.request('POST', '/api/voter/vote', {
+      electionId,
+      optionId,
+      personalCode: '000000',
+    });
+    assert.equal(badVoteRes.status, 401);
+
+    // Correct personal code succeeds
+    const voteRes = await voter.request('POST', '/api/voter/vote', {
+      electionId,
+      optionId,
+      personalCode: regJson.personalCode,
+    });
+    assert.equal(voteRes.status, 201);
+    const voteJson = await voteRes.json();
+    assert.match(voteJson.receiptCode, /^GVMC-[A-F0-9]+$/);
+
+    // Duplicate vote in same election is blocked
+    const dupVoteRes = await voter.request('POST', '/api/voter/vote', {
+      electionId,
+      optionId,
+      personalCode: regJson.personalCode,
+    });
+    assert.equal(dupVoteRes.status, 409);
+
+    // 9. Role-based access control: voter cannot access admin endpoints
+    const forbiddenAdminRes = await voter.request('GET', '/api/admin/users');
+    assert.equal(forbiddenAdminRes.status, 403);
+
+    // 10. Administrator login, stats, filtering, sorting, status update, audit logs & Excel export
+    await admin.ensureCsrf();
+    const adminLoginRes = await admin.request('POST', '/api/admin/login', {
+      username: 'gvmc_admin',
+      password: process.env.ADMIN_DEFAULT_PASSWORD || 'Admin@Gvmc2026!',
+    });
+    assert.equal(adminLoginRes.status, 200);
+
+    const statsRes = await admin.request('GET', '/api/admin/stats');
+    assert.equal(statsRes.status, 200);
+    const statsJson = await statsRes.json();
+    assert.equal(statsJson.stats.totalRegisteredUsers, 6);
+    assert.equal(statsJson.stats.totalMockVotes, 1);
+    assert.ok(statsJson.stats.totalPendingVerification >= 1);
+
+    const usersSearchRes = await admin.request(
+      'GET',
+      '/api/admin/users?search=Surya&branch=Zone%201%20-%20Bheemili&sortBy=id&sortDir=asc'
+    );
+    assert.equal(usersSearchRes.status, 200);
+    const usersSearchJson = await usersSearchRes.json();
+    assert.equal(usersSearchJson.users.length, 1);
+    assert.equal(usersSearchJson.users[0].email, 'surya.kiran.demo@gmail.com');
+    assert.equal(usersSearchJson.users[0].faceQualityStatus, 'PASSED');
+
+    const userDetailRes = await admin.request('GET', `/api/admin/users/${regJson.user.id}`);
+    assert.equal(userDetailRes.status, 200);
+    const userDetailJson = await userDetailRes.json();
+    assert.equal(userDetailJson.user.passwordHash, undefined);
+    assert.equal(userDetailJson.user.personalCodeHash, undefined);
+
+    const statusUpdateRes = await admin.request('PATCH', `/api/admin/users/${regJson.user.id}/status`, {
+      registrationStatus: 'VERIFIED',
+    });
+    assert.equal(statusUpdateRes.status, 200);
+
+    const exportRes = await admin.request('GET', '/api/admin/users/export');
+    assert.equal(exportRes.status, 200);
+    const xlsxBuffer = Buffer.from(await exportRes.arrayBuffer());
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(xlsxBuffer);
+    const sheet = workbook.getWorksheet('Registered Accounts');
+    assert.ok(sheet);
+    const headers = sheet.getRow(4).values.slice(1);
+    assert.ok(headers.includes('Face Verification'));
+    assert.ok(!headers.includes('Password'));
+    assert.ok(!headers.includes('Personal Code'));
+    assert.ok(!headers.includes('Selected Option'));
+
+    const auditRes = await admin.request('GET', '/api/admin/audit-logs');
+    assert.equal(auditRes.status, 200);
+    const auditJson = await auditRes.json();
+    const actions = auditJson.logs.map((l) => l.action);
+    assert.ok(actions.includes('ADMIN_LOGIN_SUCCESS'));
+    assert.ok(actions.includes('ADMIN_VIEW_USER_DETAILS'));
+    assert.ok(actions.includes('ADMIN_UPDATE_USER_STATUS'));
+    assert.ok(actions.includes('ADMIN_EXPORT_EXCEL'));
+
+    console.log('ALL E2E TESTS PASSED SUCCESSFULLY!');
+  } finally {
+    if (server) {
+      await new Promise((resolve) => server.close(resolve));
+    }
+    if (prisma) {
+      await prisma.$disconnect();
+    }
+    await pg.stop();
+    fs.rmSync(dbDir, { recursive: true, force: true });
+  }
+}
+
+runTests().catch((err) => {
+  console.error('E2E TEST FAILED:', err);
+  process.exit(1);
+});

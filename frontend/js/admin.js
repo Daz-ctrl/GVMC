@@ -1,0 +1,454 @@
+document.addEventListener('DOMContentLoaded', () => {
+  const { apiRequest, ensureCsrfToken, escapeHtml, formatDateTime, showAlert, wirePasswordToggles } =
+    window.GVMC;
+
+  wirePasswordToggles();
+  ensureCsrfToken().catch(() => {});
+
+  const loginView = document.getElementById('admin-login-view');
+  const dashboardView = document.getElementById('admin-dashboard-view');
+  const adminUserPill = document.getElementById('admin-user-pill');
+  const adminLogoutBtn = document.getElementById('admin-logout-btn');
+  const backToVoterLink = document.getElementById('back-to-voter-link');
+
+  const adminLoginForm = document.getElementById('admin-login-form');
+  const adminLoginAlert = document.getElementById('admin-login-alert');
+  const adminLoginBtn = document.getElementById('admin-login-btn');
+  const adminDashAlert = document.getElementById('admin-dash-alert');
+
+  // Table & filter elements
+  const searchInput = document.getElementById('filter-search');
+  const branchSelect = document.getElementById('filter-branch');
+  const statusSelect = document.getElementById('filter-status');
+  const limitSelect = document.getElementById('filter-limit');
+  const tableBody = document.getElementById('users-table-body');
+  const paginationInfo = document.getElementById('pagination-info');
+  const pageIndicator = document.getElementById('page-indicator');
+  const prevPageBtn = document.getElementById('prev-page-btn');
+  const nextPageBtn = document.getElementById('next-page-btn');
+
+  // Detail modal
+  const detailModal = document.getElementById('user-detail-modal');
+  const detailFields = document.getElementById('detail-fields');
+  const detailAlert = document.getElementById('detail-alert');
+  const detailStatusSelect = document.getElementById('detail-status-select');
+  const saveStatusBtn = document.getElementById('save-status-btn');
+  const closeDetailX = document.getElementById('close-detail-x');
+
+  // Export modal
+  const exportModal = document.getElementById('export-confirm-modal');
+  const exportExcelBtn = document.getElementById('export-excel-btn');
+  const cancelExportBtn = document.getElementById('cancel-export-btn');
+  const confirmExportBtn = document.getElementById('confirm-export-btn');
+  const exportScopeSummary = document.getElementById('export-scope-summary');
+
+  const state = {
+    page: 1,
+    limit: 10,
+    totalCount: 0,
+    totalPages: 1,
+    sortBy: 'createdAt',
+    sortDir: 'desc',
+    search: '',
+    branch: 'ALL',
+    status: 'ALL',
+    selectedUserId: null,
+  };
+
+  function faceBadge(status) {
+    if (status === 'PASSED') return '<span class="badge badge-success">Passed</span>';
+    if (status === 'FAILED') return '<span class="badge badge-danger">Failed</span>';
+    return '<span class="badge badge-neutral">Not Submitted</span>';
+  }
+
+  function statusBadge(status) {
+    if (status === 'VERIFIED') return '<span class="badge badge-success">Verified</span>';
+    if (status === 'REJECTED') return '<span class="badge badge-danger">Rejected</span>';
+    return '<span class="badge badge-warning">Pending Verification</span>';
+  }
+
+  async function checkSession() {
+    try {
+      const { admin } = await apiRequest('/api/admin/session');
+      enterDashboard(admin);
+    } catch {
+      loginView.classList.remove('hidden');
+      dashboardView.classList.add('hidden');
+      adminUserPill.classList.add('hidden');
+      adminLogoutBtn.classList.add('hidden');
+      backToVoterLink.classList.remove('hidden');
+    }
+  }
+
+  function enterDashboard(admin) {
+    loginView.classList.add('hidden');
+    dashboardView.classList.remove('hidden');
+    adminUserPill.textContent = `${admin.fullName} (${admin.username})`;
+    adminUserPill.classList.remove('hidden');
+    adminLogoutBtn.classList.remove('hidden');
+    backToVoterLink.classList.add('hidden');
+    loadAllAdminData();
+  }
+
+  async function loadAllAdminData() {
+    await Promise.all([loadStats(), loadUsers(), loadAuditLogs()]);
+  }
+
+  async function loadStats() {
+    try {
+      const { stats, branches } = await apiRequest('/api/admin/stats');
+
+      document.getElementById('stat-total-users').textContent = stats.totalRegisteredUsers;
+      document.getElementById('stat-verified-count').textContent = `${stats.totalVerified} Verified`;
+      document.getElementById('stat-total-votes').textContent = stats.totalMockVotes;
+      document.getElementById('stat-active-election').textContent = stats.activeElection
+        ? stats.activeElection.title
+        : 'No Active Poll';
+      document.getElementById('stat-pending-users').textContent = stats.totalPendingVerification;
+      document.getElementById('stat-rejected-count').textContent = `${stats.totalRejected} Rejected`;
+
+      const f = stats.faceQualityBreakdown;
+      document.getElementById('stat-face-passed').textContent = `${f.PASSED} Face Passed`;
+      document.getElementById('stat-face-summary').textContent =
+        `${f.FAILED} Failed • ${f.NOT_SUBMITTED} Not Submitted`;
+
+      // Populate branch filter options once
+      if (branchSelect.options.length <= 1 && Array.isArray(branches)) {
+        branches.forEach((b) => {
+          const opt = document.createElement('option');
+          opt.value = b;
+          opt.textContent = b;
+          branchSelect.appendChild(opt);
+        });
+      }
+
+      const branchListEl = document.getElementById('branch-stats-list');
+      if (!stats.branchDistribution || stats.branchDistribution.length === 0) {
+        branchListEl.innerHTML = '<p class="field-hint">No branch registrations yet.</p>';
+      } else {
+        const maxCount = Math.max(...stats.branchDistribution.map((x) => x.count), 1);
+        branchListEl.innerHTML = stats.branchDistribution
+          .map((item) => {
+            const pct = Math.round((item.count / maxCount) * 100);
+            return `
+              <div style="margin-bottom: 0.7rem;">
+                <div style="display:flex; justify-content:space-between; font-size:0.84rem; margin-bottom:0.2rem;">
+                  <span>${escapeHtml(item.branch)}</span>
+                  <strong>${item.count}</strong>
+                </div>
+                <div style="height: 8px; background: var(--slate-100); border-radius: 999px; overflow: hidden;">
+                  <div style="width: ${pct}%; height: 100%; background: var(--navy-800); border-radius: 999px;"></div>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+    } catch (err) {
+      showAlert(adminDashAlert, err.message || 'Failed to load statistics.', 'error');
+    }
+  }
+
+  function buildQueryParams() {
+    const params = new URLSearchParams();
+    params.set('page', String(state.page));
+    params.set('limit', String(state.limit));
+    params.set('sortBy', state.sortBy);
+    params.set('sortDir', state.sortDir);
+    if (state.search.trim()) params.set('search', state.search.trim());
+    if (state.branch !== 'ALL') params.set('branch', state.branch);
+    if (state.status !== 'ALL') params.set('status', state.status);
+    return params;
+  }
+
+  async function loadUsers() {
+    try {
+      const params = buildQueryParams();
+      const data = await apiRequest(`/api/admin/users?${params.toString()}`);
+
+      state.totalCount = data.pagination.totalCount;
+      state.totalPages = data.pagination.totalPages;
+      state.page = data.pagination.page;
+
+      if (data.users.length === 0) {
+        tableBody.innerHTML =
+          '<tr><td colspan="11" style="text-align:center; padding:1.75rem; color:var(--slate-500);">No matching accounts found.</td></tr>';
+      } else {
+        tableBody.innerHTML = data.users
+          .map(
+            (u) => `
+          <tr>
+            <td><strong>#${u.id}</strong></td>
+            <td>${escapeHtml(u.firstName)}</td>
+            <td>${escapeHtml(u.lastName)}</td>
+            <td>${escapeHtml(u.email)}</td>
+            <td>${escapeHtml(u.phoneNumber)}</td>
+            <td><code>${escapeHtml(u.cmfsCodeMasked)}</code></td>
+            <td>${escapeHtml(u.workingBranch)}</td>
+            <td>${faceBadge(u.faceQualityStatus)}</td>
+            <td>${escapeHtml(formatDateTime(u.createdAt))}</td>
+            <td>${statusBadge(u.registrationStatus)}</td>
+            <td>
+              <button type="button" class="btn btn-outline btn-sm view-user-btn" data-user-id="${u.id}">View</button>
+            </td>
+          </tr>
+        `
+          )
+          .join('');
+      }
+
+      const start = state.totalCount === 0 ? 0 : (state.page - 1) * state.limit + 1;
+      const end = Math.min(state.totalCount, state.page * state.limit);
+      paginationInfo.textContent = `Showing ${start}–${end} of ${state.totalCount} records`;
+      pageIndicator.textContent = `Page ${state.page} of ${state.totalPages}`;
+      prevPageBtn.disabled = state.page <= 1;
+      nextPageBtn.disabled = state.page >= state.totalPages;
+
+      updateSortIndicators();
+    } catch (err) {
+      if (err.status === 401 || err.status === 403) {
+        checkSession();
+        return;
+      }
+      showAlert(adminDashAlert, err.message || 'Failed to load registered accounts.', 'error');
+    }
+  }
+
+  function updateSortIndicators() {
+    document.querySelectorAll('thead th.sortable').forEach((th) => {
+      const col = th.getAttribute('data-sort');
+      const ind = th.querySelector('.sort-ind');
+      if (!ind) return;
+      ind.textContent = col === state.sortBy ? (state.sortDir === 'asc' ? '▲' : '▼') : '';
+    });
+  }
+
+  async function loadAuditLogs() {
+    const container = document.getElementById('audit-logs-list');
+    try {
+      const { logs } = await apiRequest('/api/admin/audit-logs');
+      if (!logs || logs.length === 0) {
+        container.innerHTML = '<p class="field-hint">No audit logs recorded yet.</p>';
+        return;
+      }
+      container.innerHTML = logs
+        .map(
+          (log) => `
+        <div style="padding: 0.55rem 0; border-bottom: 1px solid var(--slate-200); font-size: 0.82rem;">
+          <div style="display:flex; justify-content:space-between; gap:0.5rem;">
+            <strong>${escapeHtml(log.action)}</strong>
+            <span style="color:var(--slate-500);">${escapeHtml(formatDateTime(log.createdAt))}</span>
+          </div>
+          <div style="color:var(--slate-600);">
+            By: ${escapeHtml(log.adminUsername)}
+            ${log.targetType ? ` &bull; ${escapeHtml(log.targetType)} ${log.targetId ? `#${escapeHtml(log.targetId)}` : ''}` : ''}
+          </div>
+        </div>
+      `
+        )
+        .join('');
+    } catch {
+      container.innerHTML = '<p class="field-hint">Unable to load audit logs.</p>';
+    }
+  }
+
+  async function openUserDetail(userId) {
+    state.selectedUserId = userId;
+    showAlert(detailAlert, '');
+    try {
+      const { user } = await apiRequest(`/api/admin/users/${userId}`);
+      detailStatusSelect.value = user.registrationStatus;
+
+      const meta = user.faceQualityMeta || null;
+      const metaSummary = meta
+        ? `Brightness: ${meta.brightness}, Sharpness: ${meta.sharpness}, Centered: ${meta.centered ? 'Yes' : 'No'}`
+        : 'No quality telemetry recorded';
+
+      detailFields.innerHTML = `
+        <dt>Account ID</dt><dd>#${user.id}</dd>
+        <dt>Full Name</dt><dd>${escapeHtml(user.firstName)} ${escapeHtml(user.lastName)}</dd>
+        <dt>Gmail Address</dt><dd>${escapeHtml(user.email)}</dd>
+        <dt>Phone Number</dt><dd>${escapeHtml(user.phoneNumber)}</dd>
+        <dt>CMFS Code</dt><dd><code>${escapeHtml(user.cmfsCodeMasked)}</code></dd>
+        <dt>Working Branch</dt><dd>${escapeHtml(user.workingBranch)}</dd>
+        <dt>Face Verification</dt><dd>${faceBadge(user.faceQualityStatus)} <span class="field-hint">(${escapeHtml(metaSummary)})</span></dd>
+        <dt>Registration Date</dt><dd>${escapeHtml(formatDateTime(user.createdAt))}</dd>
+        <dt>Mock Vote Cast</dt><dd>${user.hasCastMockVote ? 'Yes (Ballot choice hidden)' : 'Not yet'}</dd>
+      `;
+
+      detailModal.classList.add('open');
+      loadAuditLogs();
+    } catch (err) {
+      showAlert(adminDashAlert, err.message || 'Could not load account details.', 'error');
+    }
+  }
+
+  adminLoginForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    showAlert(adminLoginAlert, '');
+
+    const username = document.getElementById('adminUsername').value.trim();
+    const password = document.getElementById('adminPassword').value;
+
+    if (!username || !password) {
+      showAlert(adminLoginAlert, 'Please enter both administrator username and password.', 'error');
+      return;
+    }
+
+    adminLoginBtn.disabled = true;
+    adminLoginBtn.textContent = 'Signing in...';
+
+    try {
+      const data = await apiRequest('/api/admin/login', {
+        method: 'POST',
+        body: JSON.stringify({ username, password }),
+      });
+      adminLoginForm.reset();
+      enterDashboard(data.admin);
+    } catch (err) {
+      showAlert(adminLoginAlert, err.message || 'Administrator sign in failed.', 'error');
+    } finally {
+      adminLoginBtn.disabled = false;
+      adminLoginBtn.textContent = 'Sign In as Administrator';
+    }
+  });
+
+  adminLogoutBtn.addEventListener('click', async () => {
+    try {
+      await apiRequest('/api/admin/logout', { method: 'POST' });
+    } catch {
+      // Ignore network errors on logout
+    }
+    checkSession();
+  });
+
+  let searchTimer = null;
+  searchInput.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      state.search = searchInput.value;
+      state.page = 1;
+      loadUsers();
+    }, 250);
+  });
+
+  branchSelect.addEventListener('change', () => {
+    state.branch = branchSelect.value;
+    state.page = 1;
+    loadUsers();
+  });
+
+  statusSelect.addEventListener('change', () => {
+    state.status = statusSelect.value;
+    state.page = 1;
+    loadUsers();
+  });
+
+  limitSelect.addEventListener('change', () => {
+    state.limit = Number(limitSelect.value) || 10;
+    state.page = 1;
+    loadUsers();
+  });
+
+  document.querySelectorAll('thead th.sortable').forEach((th) => {
+    th.addEventListener('click', () => {
+      const col = th.getAttribute('data-sort');
+      if (state.sortBy === col) {
+        state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
+      } else {
+        state.sortBy = col;
+        state.sortDir = 'asc';
+      }
+      state.page = 1;
+      loadUsers();
+    });
+  });
+
+  prevPageBtn.addEventListener('click', () => {
+    if (state.page > 1) {
+      state.page -= 1;
+      loadUsers();
+    }
+  });
+
+  nextPageBtn.addEventListener('click', () => {
+    if (state.page < state.totalPages) {
+      state.page += 1;
+      loadUsers();
+    }
+  });
+
+  tableBody.addEventListener('click', (e) => {
+    const btn = e.target.closest('.view-user-btn');
+    if (btn) {
+      openUserDetail(Number(btn.getAttribute('data-user-id')));
+    }
+  });
+
+  closeDetailX.addEventListener('click', () => detailModal.classList.remove('open'));
+
+  saveStatusBtn.addEventListener('click', async () => {
+    if (!state.selectedUserId) return;
+    saveStatusBtn.disabled = true;
+    showAlert(detailAlert, '');
+    try {
+      const res = await apiRequest(`/api/admin/users/${state.selectedUserId}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ registrationStatus: detailStatusSelect.value }),
+      });
+      showAlert(detailAlert, res.message, 'success');
+      await loadAllAdminData();
+    } catch (err) {
+      showAlert(detailAlert, err.message || 'Failed to update status.', 'error');
+    } finally {
+      saveStatusBtn.disabled = false;
+    }
+  });
+
+  document.getElementById('refresh-table-btn').addEventListener('click', loadAllAdminData);
+  document.getElementById('refresh-audit-btn').addEventListener('click', loadAuditLogs);
+
+  // Export confirmation workflow
+  exportExcelBtn.addEventListener('click', () => {
+    exportScopeSummary.textContent = `Records matching current view: ${state.totalCount} account(s) (Branch: ${state.branch}, Status: ${state.status}).`;
+    exportModal.classList.add('open');
+  });
+
+  cancelExportBtn.addEventListener('click', () => exportModal.classList.remove('open'));
+
+  confirmExportBtn.addEventListener('click', async () => {
+    confirmExportBtn.disabled = true;
+    confirmExportBtn.textContent = 'Generating .xlsx...';
+    try {
+      const params = buildQueryParams();
+      params.delete('page');
+      params.delete('limit');
+      const res = await fetch(`/api/admin/users/export?${params.toString()}`, {
+        method: 'GET',
+        credentials: 'same-origin',
+      });
+      if (!res.ok) {
+        throw new Error('Failed to export Excel workbook.');
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `gvmc-demo-registrations-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      exportModal.classList.remove('open');
+      loadAuditLogs();
+    } catch (err) {
+      showAlert(adminDashAlert, err.message || 'Excel export failed.', 'error');
+      exportModal.classList.remove('open');
+    } finally {
+      confirmExportBtn.disabled = false;
+      confirmExportBtn.textContent = 'Confirm & Download .xlsx';
+    }
+  });
+
+  checkSession();
+});
