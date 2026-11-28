@@ -20,7 +20,14 @@
       credentials: 'same-origin',
     });
     if (!res.ok) {
-      throw new Error('Unable to initialize security token.');
+      let detail = '';
+      try {
+        const errData = await res.json();
+        if (errData?.error) detail = `: ${errData.error}`;
+      } catch {
+        // Ignore non-JSON body
+      }
+      throw new Error(`Unable to initialize security token (HTTP ${res.status})${detail}`);
     }
     const data = await res.json();
     return data.csrfToken;

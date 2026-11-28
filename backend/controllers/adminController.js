@@ -4,7 +4,6 @@ const { buildRegistrationsWorkbook } = require('../services/excelService');
 const { logAdminAction } = require('../services/auditService');
 const { signSessionToken, setSessionCookie, clearSessionCookie } = require('../middleware/authMiddleware');
 const { getOrIssueCsrfToken } = require('../middleware/csrfMiddleware');
-const { WORKING_BRANCHES } = require('../middleware/validationMiddleware');
 
 const ALLOWED_SORT_FIELDS = new Set([
   'id',
@@ -21,8 +20,8 @@ const ALLOWED_STATUS_FILTERS = new Set(['PENDING_VERIFICATION', 'VERIFIED', 'REJ
 function buildUserWhereClause({ search, branch, status }) {
   const where = {};
 
-  if (branch && branch !== 'ALL' && WORKING_BRANCHES.includes(branch)) {
-    where.workingBranch = branch;
+  if (branch && branch !== 'ALL' && typeof branch === 'string' && branch.trim().length > 0) {
+    where.workingBranch = branch.trim();
   }
 
   if (status && status !== 'ALL' && ALLOWED_STATUS_FILTERS.has(status)) {
@@ -208,7 +207,7 @@ async function getDashboardStats(req, res) {
             }
           : null,
       },
-      branches: WORKING_BRANCHES,
+      branches: branchDistribution.map((b) => b.branch),
     });
   } catch (err) {
     console.error('Admin stats error:', err);

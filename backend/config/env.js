@@ -7,18 +7,16 @@ dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 const isProd = process.env.NODE_ENV === 'production';
 const isVercel = process.env.VERCEL === '1' || process.env.VERCEL === 'true';
 
-function resolveJwtSecret() {
-  const val = process.env.JWT_SECRET;
-  if (val && val.trim().length >= 16) {
-    return val.trim();
-  }
-  if (isProd) {
-    throw new Error('Missing or insecure required environment variable: JWT_SECRET (min 16 chars)');
-  }
-  return 'dev-only-gvmc-jwt-secret-change-in-prod-32ch';
+const rawJwt = typeof process.env.JWT_SECRET === 'string' ? process.env.JWT_SECRET.trim() : '';
+const hasJwtSecret = rawJwt.length >= 16;
+
+if (isProd && !hasJwtSecret) {
+  console.error(
+    'WARNING: JWT_SECRET environment variable is missing or shorter than 16 characters. Set JWT_SECRET in Vercel Environment Variables.'
+  );
 }
 
-const jwtSecret = resolveJwtSecret();
+const jwtSecret = hasJwtSecret ? rawJwt : 'dev-only-gvmc-jwt-secret-change-in-prod-32ch';
 
 function resolveSubSecret(name, contextLabel, devFallback) {
   const val = process.env[name];
@@ -26,10 +24,16 @@ function resolveSubSecret(name, contextLabel, devFallback) {
     return val.trim();
   }
   if (isProd) {
-    // Derive a deterministic domain-separated key from JWT_SECRET when optional sub-keys are omitted
     return crypto.createHmac('sha256', jwtSecret).update(contextLabel).digest('hex');
   }
   return devFallback;
+}
+
+function getMissingProdEnvVars() {
+  const missing = [];
+  if (!process.env.DATABASE_URL) missing.push('DATABASE_URL');
+  if (isProd && !hasJwtSecret) missing.push('JWT_SECRET');
+  return missing;
 }
 
 module.exports = {
@@ -37,6 +41,8 @@ module.exports = {
   nodeEnv: process.env.NODE_ENV || 'development',
   isProd,
   isVercel,
+  hasJwtSecret,
+  getMissingProdEnvVars,
   appOrigin:
     process.env.APP_ORIGIN ||
     (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:4000'),

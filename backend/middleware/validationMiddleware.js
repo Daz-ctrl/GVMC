@@ -1,19 +1,5 @@
-const WORKING_BRANCHES = [
-  'Zone 1 - Bheemili',
-  'Zone 2 - Madhurawada',
-  'Zone 3 - Central City',
-  'Zone 4 - Dwaraka Nagar',
-  'Zone 5 - Gajuwaka',
-  'Zone 6 - Malkapuram',
-  'Zone 7 - Pendurthi',
-  'Zone 8 - Anakapalli',
-  'Head Office - Engineering',
-  'Head Office - Revenue & Accounts',
-];
-
 const NAME_REGEX = /^[A-Za-z][A-Za-z\s'.-]{1,59}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const CMFS_REGEX = /^CMFS-[A-Z0-9]{4,10}$/;
 const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,72}$/;
 const PERSONAL_CODE_REGEX = /^\d{6}$/;
 
@@ -68,15 +54,15 @@ function validateRegistrationInput(body) {
   }
 
   if (!cmfsCode) {
-    fieldErrors.cmfsCode = 'CMFS demo code is required.';
-  } else if (!CMFS_REGEX.test(cmfsCode)) {
-    fieldErrors.cmfsCode = 'CMFS code must match format CMFS-XXXX (4–10 alphanumeric chars after CMFS-).';
+    fieldErrors.cmfsCode = 'CMFS Code (Demo Identifier) is required.';
+  } else if (cmfsCode.length > 64) {
+    fieldErrors.cmfsCode = 'CMFS Code (Demo Identifier) must be 64 characters or fewer.';
   }
 
   if (!workingBranch) {
     fieldErrors.workingBranch = 'Working branch is required.';
-  } else if (!WORKING_BRANCHES.includes(workingBranch)) {
-    fieldErrors.workingBranch = 'Please select a valid GVMC working branch.';
+  } else if (workingBranch.length < 2 || workingBranch.length > 120) {
+    fieldErrors.workingBranch = 'Working branch must be between 2 and 120 characters.';
   }
 
   if (!password) {
@@ -166,7 +152,6 @@ function validateLoginInput(body) {
 }
 
 module.exports = {
-  WORKING_BRANCHES,
   PERSONAL_CODE_REGEX,
   PASSWORD_REGEX,
   normalizePhoneNumber,

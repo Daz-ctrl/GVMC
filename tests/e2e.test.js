@@ -139,8 +139,8 @@ async function runTests() {
       lastName: '',
       email: 'not-an-email',
       phoneNumber: '123',
-      cmfsCode: 'BAD',
-      workingBranch: 'Unknown Branch',
+      cmfsCode: '',
+      workingBranch: '',
       password: 'weak',
       confirmPassword: 'different',
       faceVerification: {
@@ -155,18 +155,19 @@ async function runTests() {
     assert.ok(badRegJson.fieldErrors.email);
     assert.ok(badRegJson.fieldErrors.phoneNumber);
     assert.ok(badRegJson.fieldErrors.cmfsCode);
+    assert.ok(badRegJson.fieldErrors.workingBranch);
     assert.ok(badRegJson.fieldErrors.password);
     assert.ok(badRegJson.fieldErrors.confirmPassword);
     assert.ok(badRegJson.fieldErrors.faceVerification);
 
-    // 4. Successful registration
+    // 4. Successful registration (free-form CMFS code and free-form working branch)
     const validRegPayload = {
       firstName: 'Surya',
       lastName: 'Kiran',
       email: 'surya.kiran.demo@gmail.com',
       phoneNumber: '9876543210',
-      cmfsCode: 'CMFS-2026Z9',
-      workingBranch: 'Zone 1 - Bheemili',
+      cmfsCode: 'DEMO7741',
+      workingBranch: 'Custom Ward 12 Office',
       password: 'StrongPass@2026',
       confirmPassword: 'StrongPass@2026',
       faceVerification: {
@@ -186,7 +187,8 @@ async function runTests() {
     const dbUser = await prisma.user.findUnique({ where: { id: regJson.user.id } });
     assert.notEqual(dbUser.passwordHash, validRegPayload.password);
     assert.notEqual(dbUser.personalCodeHash, regJson.personalCode);
-    assert.equal(dbUser.cmfsCodeMasked, 'CMFS-****Z9');
+    assert.equal(dbUser.cmfsCodeMasked, '******41');
+    assert.equal(dbUser.workingBranch, 'Custom Ward 12 Office');
     assert.equal(dbUser.faceQualityStatus, 'PASSED');
 
     // 5. Duplicate rejection (phone & email)
@@ -279,7 +281,7 @@ async function runTests() {
 
     const usersSearchRes = await admin.request(
       'GET',
-      '/api/admin/users?search=Surya&branch=Zone%201%20-%20Bheemili&sortBy=id&sortDir=asc'
+      '/api/admin/users?search=Surya&branch=Custom%20Ward%2012%20Office&sortBy=id&sortDir=asc'
     );
     assert.equal(usersSearchRes.status, 200);
     const usersSearchJson = await usersSearchRes.json();

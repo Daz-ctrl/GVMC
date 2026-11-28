@@ -38,12 +38,23 @@ function createApp() {
   app.use(cookieParser());
 
   app.get('/api/health', async (req, res) => {
+    const missingEnv = env.getMissingProdEnvVars();
     try {
       await prisma.$queryRaw`SELECT 1`;
-      res.json({ status: 'ok', database: 'connected', service: 'gvmc-vote-portal-demo' });
+      res.json({
+        status: missingEnv.length === 0 ? 'ok' : 'degraded',
+        database: 'connected',
+        missingEnv,
+        service: 'gvmc-vote-portal-demo',
+      });
     } catch (err) {
       console.error('Healthcheck database failure:', err);
-      res.status(503).json({ status: 'error', database: 'disconnected', service: 'gvmc-vote-portal-demo' });
+      res.status(503).json({
+        status: 'error',
+        database: 'disconnected',
+        missingEnv,
+        service: 'gvmc-vote-portal-demo',
+      });
     }
   });
 

@@ -5,6 +5,13 @@ const { createApp } = require('../backend/server');
 const app = createApp();
 let seedInitPromise = null;
 
+const NON_DB_PATHS = new Set([
+  '/api/health',
+  '/api/auth/csrf-token',
+  '/api/auth/metadata',
+  '/api/auth/logout',
+]);
+
 async function ensureSeededOnce() {
   if (!seedInitPromise) {
     seedInitPromise = (async () => {
@@ -13,7 +20,6 @@ async function ensureSeededOnce() {
         await seedDatabase();
       }
     })().catch((err) => {
-      // Reset so a subsequent request can retry if transient DB wake-up occurred
       seedInitPromise = null;
       throw err;
     });
@@ -22,13 +28,17 @@ async function ensureSeededOnce() {
 }
 
 module.exports = async (req, res) => {
-  try {
-    await ensureSeededOnce();
-  } catch (err) {
-    console.error('Database initialization error on serverless request:', err);
-    return res.status(500).json({
-      error: 'Database connection or migration check failed. Verify DATABASE_URL and Prisma migrations on Neon.',
-    });
+  const pathname = (req.url || '').split('?')[0];
+  if (pathname.startsWith('/api/') && !NON_DB_PATHS.has(pathname)) {
+    try {
+      await ensureSeededOnce();
+    } catch (err) {
+      console.error('Database initialization error on serverless request:', err);
+      return res.status(503).json({
+        error:
+          'Neon database is not ready yet. Verify DATABASE_URL in Vercel Environment Variables and ensure Prisma migrations have been applied.',
+      });
+    }
   }
   return app(req, res);
 };

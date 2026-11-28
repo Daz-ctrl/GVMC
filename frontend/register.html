@@ -68,26 +68,13 @@
 
             <div class="form-group">
               <label for="cmfsCode">CMFS Code (Demo Identifier) <span class="required-mark">*</span></label>
-              <input type="text" id="cmfsCode" name="cmfsCode" placeholder="e.g., CMFS-2026A1" maxlength="20" required />
-              <div class="field-hint">Expected format: <code>CMFS-XXXX</code> (4–10 alphanumeric characters)</div>
+              <input type="text" id="cmfsCode" name="cmfsCode" placeholder="Enter CMFS Code (Demo Identifier)" maxlength="64" required />
               <div class="field-error" id="error-cmfsCode"></div>
             </div>
 
             <div class="form-group">
               <label for="workingBranch">Working Branch <span class="required-mark">*</span></label>
-              <select id="workingBranch" name="workingBranch" required>
-                <option value="">Select working branch...</option>
-                <option value="Zone 1 - Bheemili">Zone 1 - Bheemili</option>
-                <option value="Zone 2 - Madhurawada">Zone 2 - Madhurawada</option>
-                <option value="Zone 3 - Central City">Zone 3 - Central City</option>
-                <option value="Zone 4 - Dwaraka Nagar">Zone 4 - Dwaraka Nagar</option>
-                <option value="Zone 5 - Gajuwaka">Zone 5 - Gajuwaka</option>
-                <option value="Zone 6 - Malkapuram">Zone 6 - Malkapuram</option>
-                <option value="Zone 7 - Pendurthi">Zone 7 - Pendurthi</option>
-                <option value="Zone 8 - Anakapalli">Zone 8 - Anakapalli</option>
-                <option value="Head Office - Engineering">Head Office - Engineering</option>
-                <option value="Head Office - Revenue & Accounts">Head Office - Revenue &amp; Accounts</option>
-              </select>
+              <input type="text" id="workingBranch" name="workingBranch" placeholder="Enter your working branch" maxlength="120" required />
               <div class="field-error" id="error-workingBranch"></div>
             </div>
           </div>
@@ -168,9 +155,13 @@
             </div>
           </div>
 
-          <div style="margin-top: 1.5rem; display: flex; gap: 0.75rem; justify-content: flex-end; flex-wrap: wrap;">
+          <div id="submit-gate-hint" class="field-hint" style="margin-top: 1.25rem; text-align: right;">
+            Capture a photo that passes all 3 quality criteria (Lighting, Sharpness, Face &amp; Centering) and confirm consent to enable submission.
+          </div>
+
+          <div style="margin-top: 0.75rem; display: flex; gap: 0.75rem; justify-content: flex-end; flex-wrap: wrap;">
             <a href="/index.html" class="btn btn-outline">Cancel</a>
-            <button type="submit" id="register-submit-btn" class="btn btn-primary">Create Account</button>
+            <button type="submit" id="register-submit-btn" class="btn btn-primary" disabled>Create Account</button>
           </div>
         </form>
       </section>

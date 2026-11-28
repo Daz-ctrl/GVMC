@@ -28,8 +28,15 @@ function hashCmfsCode(cmfsCode) {
 
 function maskCmfsCode(cmfsCode) {
   const normalized = String(cmfsCode).trim().toUpperCase();
+  if (normalized.length <= 2) {
+    return '****';
+  }
+  if (normalized.length <= 4) {
+    return `***${normalized.slice(-1)}`;
+  }
   const suffix = normalized.slice(-2);
-  return `CMFS-****${suffix}`;
+  const maskLen = Math.min(6, Math.max(3, normalized.length - 2));
+  return `${'*'.repeat(maskLen)}${suffix}`;
 }
 
 function generateReceiptCode() {

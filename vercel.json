@@ -3,7 +3,6 @@
   "version": 2,
   "installCommand": "npm install --omit=dev",
   "buildCommand": "npm run vercel-build",
-  "outputDirectory": "frontend",
   "functions": {
     "api/index.js": {
       "maxDuration": 30,

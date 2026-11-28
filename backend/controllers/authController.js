@@ -12,7 +12,6 @@ const { sendPersonalCodeEmail } = require('../services/emailService');
 const { signSessionToken, setSessionCookie, clearSessionCookie } = require('../middleware/authMiddleware');
 const { getOrIssueCsrfToken } = require('../middleware/csrfMiddleware');
 const {
-  WORKING_BRANCHES,
   validateRegistrationInput,
   validateLoginInput,
 } = require('../middleware/validationMiddleware');
@@ -24,7 +23,6 @@ function getCsrf(req, res) {
 
 function getMetadata(req, res) {
   return res.json({
-    workingBranches: WORKING_BRANCHES,
     educationalNotice:
       'Educational demonstration using fictional voter information and mock elections. Not an official GVMC election service.',
   });

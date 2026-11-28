@@ -8,6 +8,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const form = document.getElementById('register-form');
   const alertEl = document.getElementById('register-alert');
   const submitBtn = document.getElementById('register-submit-btn');
+  const submitGateHint = document.getElementById('submit-gate-hint');
 
   // Camera elements
   const videoEl = document.getElementById('camera-video');
@@ -45,6 +46,37 @@ document.addEventListener('DOMContentLoaded', () => {
   let faceCheckResult = null;
   let currentPersonalCode = '';
   let currentEmailDeliveryToken = '';
+
+  function updateSubmitGate() {
+    const passedAllThree = Boolean(
+      faceCheckResult &&
+        faceCheckResult.status === 'PASSED' &&
+        faceCheckResult.lightingPassed &&
+        faceCheckResult.sharpnessPassed &&
+        faceCheckResult.faceCenteredPassed
+    );
+    const consentOk = faceConsentEl.checked;
+    const ready = passedAllThree && consentOk;
+
+    submitBtn.disabled = !ready;
+
+    if (submitGateHint) {
+      if (ready) {
+        submitGateHint.textContent = 'Camera verification passed (3/3 criteria). You can now create your account.';
+        submitGateHint.style.color = 'var(--green-700)';
+      } else if (passedAllThree && !consentOk) {
+        submitGateHint.textContent = 'All 3 image-quality criteria passed. Confirm consent above to enable account creation.';
+        submitGateHint.style.color = 'var(--amber-700)';
+      } else {
+        submitGateHint.textContent =
+          'Capture a photo that passes all 3 quality criteria (Lighting, Sharpness, Face & Centering) and confirm consent to enable submission.';
+        submitGateHint.style.color = 'var(--slate-500)';
+      }
+    }
+  }
+
+  faceConsentEl.addEventListener('change', updateSubmitGate);
+  updateSubmitGate();
 
   function normalizePhone(raw) {
     let digits = String(raw || '').replace(/[\s()-]/g, '');
@@ -130,6 +162,7 @@ document.addEventListener('DOMContentLoaded', () => {
       retakeBtn.classList.add('hidden');
       qualityResultsEl.classList.add('hidden');
       faceCheckResult = null;
+      updateSubmitGate();
     } catch (err) {
       showAlert(
         cameraFeedbackEl,
@@ -373,21 +406,28 @@ document.addEventListener('DOMContentLoaded', () => {
     if (analysis.passed) {
       faceCheckResult = {
         status: 'PASSED',
+        lightingPassed: analysis.lightingPassed,
+        sharpnessPassed: analysis.sharpnessPassed,
+        faceCenteredPassed: analysis.faceCenteredPassed,
         metrics: analysis.metrics,
       };
       setFieldError('faceVerification', '');
       showAlert(
         cameraFeedbackEl,
-        'Image quality check passed. Your photo is ready for demo registration (not stored on server).',
+        'All 3 image quality criteria passed. Your photo is ready for demo registration (not stored on server).',
         'success'
       );
     } else {
       faceCheckResult = {
         status: 'FAILED',
+        lightingPassed: analysis.lightingPassed,
+        sharpnessPassed: analysis.sharpnessPassed,
+        faceCenteredPassed: analysis.faceCenteredPassed,
         metrics: analysis.metrics,
       };
       showAlert(cameraFeedbackEl, analysis.errors.join(' '), 'error');
     }
+    updateSubmitGate();
   });
 
   retakeBtn.addEventListener('click', startCamera);
@@ -402,7 +442,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const email = document.getElementById('email').value.trim().toLowerCase();
     const phoneNumber = normalizePhone(document.getElementById('phoneNumber').value);
     const cmfsCode = document.getElementById('cmfsCode').value.trim().toUpperCase();
-    const workingBranch = document.getElementById('workingBranch').value;
+    const workingBranch = document.getElementById('workingBranch').value.trim();
     const password = passwordInput.value;
     const confirmPassword = document.getElementById('confirmPassword').value;
     const consent = faceConsentEl.checked;
@@ -425,12 +465,15 @@ document.addEventListener('DOMContentLoaded', () => {
       setFieldError('phoneNumber', 'Enter a valid 10-digit phone number.');
       hasError = true;
     }
-    if (!/^CMFS-[A-Z0-9]{4,10}$/.test(cmfsCode)) {
-      setFieldError('cmfsCode', 'CMFS code must match format CMFS-XXXX (4–10 alphanumeric characters).');
+    if (!cmfsCode) {
+      setFieldError('cmfsCode', 'CMFS Code (Demo Identifier) is required.');
+      hasError = true;
+    } else if (cmfsCode.length > 64) {
+      setFieldError('cmfsCode', 'CMFS Code (Demo Identifier) must be 64 characters or fewer.');
       hasError = true;
     }
-    if (!workingBranch) {
-      setFieldError('workingBranch', 'Please select your working branch.');
+    if (!workingBranch || workingBranch.length < 2) {
+      setFieldError('workingBranch', 'Please enter your working branch (at least 2 characters).');
       hasError = true;
     }
     if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,72}$/.test(password)) {
@@ -444,8 +487,14 @@ document.addEventListener('DOMContentLoaded', () => {
       setFieldError('confirmPassword', 'Passwords do not match.');
       hasError = true;
     }
-    if (!faceCheckResult || faceCheckResult.status !== 'PASSED') {
-      setFieldError('faceVerification', 'Please capture a photo that passes all image-quality checks.');
+    if (
+      !faceCheckResult ||
+      faceCheckResult.status !== 'PASSED' ||
+      !faceCheckResult.lightingPassed ||
+      !faceCheckResult.sharpnessPassed ||
+      !faceCheckResult.faceCenteredPassed
+    ) {
+      setFieldError('faceVerification', 'Your captured photo must pass all 3 image-quality criteria before submitting.');
       hasError = true;
     } else if (!consent) {
       setFieldError('faceVerification', 'Please confirm consent for local camera image-quality verification.');
@@ -495,8 +544,8 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       showAlert(alertEl, err.message || 'Registration failed. Please review your details.', 'error');
     } finally {
-      submitBtn.disabled = false;
       submitBtn.textContent = 'Create Account';
+      updateSubmitGate();
     }
   });
 
