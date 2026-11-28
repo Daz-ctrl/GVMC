@@ -1,6 +1,6 @@
 const prisma = require('../config/prisma');
 const { verifySecret } = require('../services/cryptoService');
-const { buildRegistrationsWorkbook } = require('../services/excelService');
+const { buildRegistrationsWorkbook, buildRegistrationsCsv } = require('../services/excelService');
 const { logAdminAction } = require('../services/auditService');
 const { signSessionToken, setSessionCookie, clearSessionCookie } = require('../middleware/authMiddleware');
 const { getOrIssueCsrfToken } = require('../middleware/csrfMiddleware');
@@ -249,6 +249,7 @@ async function listUsers(req, res) {
           workingBranch: true,
           faceQualityStatus: true,
           registrationStatus: true,
+          lastLoginAt: true,
           createdAt: true,
           updatedAt: true,
         },
@@ -292,6 +293,7 @@ async function getUserDetails(req, res) {
         registrationStatus: true,
         personalCodeEmailSentAt: true,
         role: true,
+        lastLoginAt: true,
         createdAt: true,
         updatedAt: true,
         _count: {
@@ -326,6 +328,7 @@ async function getUserDetails(req, res) {
         registrationStatus: user.registrationStatus,
         personalCodeEmailSentAt: user.personalCodeEmailSentAt,
         role: user.role,
+        lastLoginAt: user.lastLoginAt,
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,
         hasCastMockVote: user._count.votes > 0,
@@ -392,36 +395,42 @@ async function updateUserStatus(req, res) {
   }
 }
 
+async function fetchFilteredExportUsers(query) {
+  const {
+    search = '',
+    branch = 'ALL',
+    status = 'ALL',
+    sortBy = 'id',
+    sortDir = 'asc',
+  } = query;
+
+  const where = buildUserWhereClause({ search, branch, status });
+  const orderBy = resolveOrderBy(sortBy, sortDir);
+
+  const users = await prisma.user.findMany({
+    where,
+    orderBy,
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      email: true,
+      phoneNumber: true,
+      cmfsCodeMasked: true,
+      workingBranch: true,
+      faceQualityStatus: true,
+      registrationStatus: true,
+      lastLoginAt: true,
+      createdAt: true,
+    },
+  });
+
+  return { users, filters: { search: search ? '[REDACTED_QUERY]' : '', branch, status } };
+}
+
 async function exportUsersExcel(req, res) {
   try {
-    const {
-      search = '',
-      branch = 'ALL',
-      status = 'ALL',
-      sortBy = 'id',
-      sortDir = 'asc',
-    } = req.query;
-
-    const where = buildUserWhereClause({ search, branch, status });
-    const orderBy = resolveOrderBy(sortBy, sortDir);
-
-    const users = await prisma.user.findMany({
-      where,
-      orderBy,
-      select: {
-        id: true,
-        firstName: true,
-        lastName: true,
-        email: true,
-        phoneNumber: true,
-        cmfsCodeMasked: true,
-        workingBranch: true,
-        faceQualityStatus: true,
-        registrationStatus: true,
-        createdAt: true,
-      },
-    });
-
+    const { users, filters } = await fetchFilteredExportUsers(req.query);
     const buffer = await buildRegistrationsWorkbook(users, req.admin.username);
 
     await logAdminAction({
@@ -430,7 +439,7 @@ async function exportUsersExcel(req, res) {
       targetType: 'UserExport',
       details: {
         exportedCount: users.length,
-        filters: { search: search ? '[REDACTED_QUERY]' : '', branch, status },
+        filters,
       },
       req,
     });
@@ -448,6 +457,35 @@ async function exportUsersExcel(req, res) {
   } catch (err) {
     console.error('Excel export error:', err);
     return res.status(500).json({ error: 'Failed to generate Excel export.' });
+  }
+}
+
+async function exportUsersCsv(req, res) {
+  try {
+    const { users, filters } = await fetchFilteredExportUsers(req.query);
+    const csvContent = buildRegistrationsCsv(users);
+
+    await logAdminAction({
+      adminId: req.admin.id,
+      action: 'ADMIN_EXPORT_CSV',
+      targetType: 'UserExport',
+      details: {
+        exportedCount: users.length,
+        filters,
+      },
+      req,
+    });
+
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="gvmc-demo-registrations-${dateStamp}.csv"`
+    );
+    return res.send(csvContent);
+  } catch (err) {
+    console.error('CSV export error:', err);
+    return res.status(500).json({ error: 'Failed to generate CSV export.' });
   }
 }
 
@@ -490,5 +528,6 @@ module.exports = {
   getUserDetails,
   updateUserStatus,
   exportUsersExcel,
+  exportUsersCsv,
   getAuditLogs,
 };

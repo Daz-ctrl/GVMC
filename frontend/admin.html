@@ -98,6 +98,7 @@
           </div>
           <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
             <button type="button" id="refresh-table-btn" class="btn btn-outline btn-sm">Refresh</button>
+            <button type="button" id="export-csv-btn" class="btn btn-outline btn-sm">Export CSV (.csv)</button>
             <button type="button" id="export-excel-btn" class="btn btn-accent btn-sm">Export to Excel (.xlsx)</button>
           </div>
         </div>
@@ -207,7 +208,7 @@
   <!-- Export Confirmation Modal -->
   <div id="export-confirm-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="export-modal-title">
     <div class="modal-dialog">
-      <h2 id="export-modal-title" class="card-title">Confirm Excel Export (.xlsx)</h2>
+      <h2 id="export-modal-title" class="card-title">Confirm Export</h2>
       <p class="card-subtitle" style="margin-top: 0.45rem;">
         You are about to export permitted registration records matching your current filters.
       </p>
@@ -215,14 +216,14 @@
       <div class="alert alert-info" style="margin-top: 1rem;">
         <div id="export-scope-summary" style="font-weight: 600;"></div>
         <div style="font-size: 0.82rem; margin-top: 0.35rem;">
-          Included columns: ID, First Name, Last Name, Gmail, Phone Number, CMFS Code (Masked), Working Branch, Face Verification Status, Registration Date, and Status.<br />
+          Included columns: ID, First Name, Last Name, Gmail, Phone Number, CMFS Code (Masked), Working Branch, Face Verification Status, Registration Date, Last Login, and Status.<br />
           Excluded for privacy: Passwords, Personal Codes, Biometric Images, and Mock Vote Selections.
         </div>
       </div>
 
       <div style="display: flex; gap: 0.65rem; justify-content: flex-end; margin-top: 1rem;">
         <button type="button" id="cancel-export-btn" class="btn btn-outline">Cancel</button>
-        <button type="button" id="confirm-export-btn" class="btn btn-accent">Confirm &amp; Download .xlsx</button>
+        <button type="button" id="confirm-export-btn" class="btn btn-accent">Confirm &amp; Download</button>
       </div>
     </div>
   </div>

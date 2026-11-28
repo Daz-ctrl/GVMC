@@ -14,6 +14,7 @@ router.post('/logout', adminController.adminLogout);
 router.get('/stats', adminController.getDashboardStats);
 router.get('/users', adminController.listUsers);
 router.get('/users/export', adminController.exportUsersExcel);
+router.get('/users/export-csv', adminController.exportUsersCsv);
 router.get('/users/:id', adminController.getUserDetails);
 router.patch('/users/:id/status', adminController.updateUserStatus);
 router.get('/audit-logs', adminController.getAuditLogs);

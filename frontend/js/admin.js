@@ -37,6 +37,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Export modal
   const exportModal = document.getElementById('export-confirm-modal');
+  const exportModalTitle = document.getElementById('export-modal-title');
+  const exportCsvBtn = document.getElementById('export-csv-btn');
   const exportExcelBtn = document.getElementById('export-excel-btn');
   const cancelExportBtn = document.getElementById('cancel-export-btn');
   const confirmExportBtn = document.getElementById('confirm-export-btn');
@@ -53,6 +55,7 @@ document.addEventListener('DOMContentLoaded', () => {
     branch: 'ALL',
     status: 'ALL',
     selectedUserId: null,
+    exportFormat: 'xlsx',
   };
 
   function faceBadge(status) {
@@ -273,6 +276,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <dt>Working Branch</dt><dd>${escapeHtml(user.workingBranch)}</dd>
         <dt>Face Verification</dt><dd>${faceBadge(user.faceQualityStatus)} <span class="field-hint">(${escapeHtml(metaSummary)})</span></dd>
         <dt>Registration Date</dt><dd>${escapeHtml(formatDateTime(user.createdAt))}</dd>
+        <dt>Last Login</dt><dd>${user.lastLoginAt ? escapeHtml(formatDateTime(user.lastLoginAt)) : 'Never logged in'}</dd>
         <dt>Mock Vote Cast</dt><dd>${user.hasCastMockVote ? 'Yes (Ballot choice hidden)' : 'Not yet'}</dd>
       `;
 
@@ -408,33 +412,43 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('refresh-table-btn').addEventListener('click', loadAllAdminData);
   document.getElementById('refresh-audit-btn').addEventListener('click', loadAuditLogs);
 
-  // Export confirmation workflow
-  exportExcelBtn.addEventListener('click', () => {
+  // Export confirmation workflow (.xlsx & .csv)
+  function openExportModal(format) {
+    state.exportFormat = format;
+    const isCsv = format === 'csv';
+    exportModalTitle.textContent = isCsv ? 'Confirm CSV Export (.csv)' : 'Confirm Excel Export (.xlsx)';
+    confirmExportBtn.textContent = isCsv ? 'Confirm & Download .csv' : 'Confirm & Download .xlsx';
     exportScopeSummary.textContent = `Records matching current view: ${state.totalCount} account(s) (Branch: ${state.branch}, Status: ${state.status}).`;
     exportModal.classList.add('open');
-  });
+  }
+
+  exportExcelBtn.addEventListener('click', () => openExportModal('xlsx'));
+  exportCsvBtn.addEventListener('click', () => openExportModal('csv'));
 
   cancelExportBtn.addEventListener('click', () => exportModal.classList.remove('open'));
 
   confirmExportBtn.addEventListener('click', async () => {
+    const isCsv = state.exportFormat === 'csv';
     confirmExportBtn.disabled = true;
-    confirmExportBtn.textContent = 'Generating .xlsx...';
+    confirmExportBtn.textContent = isCsv ? 'Generating .csv...' : 'Generating .xlsx...';
     try {
       const params = buildQueryParams();
       params.delete('page');
       params.delete('limit');
-      const res = await fetch(`/api/admin/users/export?${params.toString()}`, {
+      const endpoint = isCsv ? '/api/admin/users/export-csv' : '/api/admin/users/export';
+      const res = await fetch(`${endpoint}?${params.toString()}`, {
         method: 'GET',
         credentials: 'same-origin',
       });
       if (!res.ok) {
-        throw new Error('Failed to export Excel workbook.');
+        throw new Error(isCsv ? 'Failed to export CSV file.' : 'Failed to export Excel workbook.');
       }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `gvmc-demo-registrations-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      const ext = isCsv ? 'csv' : 'xlsx';
+      a.download = `gvmc-demo-registrations-${new Date().toISOString().slice(0, 10)}.${ext}`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -442,11 +456,11 @@ document.addEventListener('DOMContentLoaded', () => {
       exportModal.classList.remove('open');
       loadAuditLogs();
     } catch (err) {
-      showAlert(adminDashAlert, err.message || 'Excel export failed.', 'error');
+      showAlert(adminDashAlert, err.message || 'Export failed.', 'error');
       exportModal.classList.remove('open');
     } finally {
       confirmExportBtn.disabled = false;
-      confirmExportBtn.textContent = 'Confirm & Download .xlsx';
+      confirmExportBtn.textContent = isCsv ? 'Confirm & Download .csv' : 'Confirm & Download .xlsx';
     }
   });
 

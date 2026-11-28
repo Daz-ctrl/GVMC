@@ -294,6 +294,7 @@ async function runTests() {
     const userDetailJson = await userDetailRes.json();
     assert.equal(userDetailJson.user.passwordHash, undefined);
     assert.equal(userDetailJson.user.personalCodeHash, undefined);
+    assert.ok(userDetailJson.user.lastLoginAt);
 
     const statusUpdateRes = await admin.request('PATCH', `/api/admin/users/${regJson.user.id}/status`, {
       registrationStatus: 'VERIFIED',
@@ -309,9 +310,16 @@ async function runTests() {
     assert.ok(sheet);
     const headers = sheet.getRow(4).values.slice(1);
     assert.ok(headers.includes('Face Verification'));
+    assert.ok(headers.includes('Last Login'));
     assert.ok(!headers.includes('Password'));
     assert.ok(!headers.includes('Personal Code'));
     assert.ok(!headers.includes('Selected Option'));
+
+    const csvRes = await admin.request('GET', '/api/admin/users/export-csv');
+    assert.equal(csvRes.status, 200);
+    const csvText = await csvRes.text();
+    assert.ok(csvText.startsWith('ID,First Name,Last Name,Gmail,Phone Number,CMFS Code,Working Branch,Face Verification,Registration Date,Last Login,Status'));
+    assert.ok(csvText.includes('surya.kiran.demo@gmail.com'));
 
     const auditRes = await admin.request('GET', '/api/admin/audit-logs');
     assert.equal(auditRes.status, 200);
@@ -321,6 +329,7 @@ async function runTests() {
     assert.ok(actions.includes('ADMIN_VIEW_USER_DETAILS'));
     assert.ok(actions.includes('ADMIN_UPDATE_USER_STATUS'));
     assert.ok(actions.includes('ADMIN_EXPORT_EXCEL'));
+    assert.ok(actions.includes('ADMIN_EXPORT_CSV'));
 
     console.log('ALL E2E TESTS PASSED SUCCESSFULLY!');
   } finally {

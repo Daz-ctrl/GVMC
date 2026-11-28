@@ -217,6 +217,11 @@ async function login(req, res) {
       });
     }
 
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: new Date() },
+    });
+
     const token = signSessionToken({
       sub: user.id,
       role: 'VOTER',

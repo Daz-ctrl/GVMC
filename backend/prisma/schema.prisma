@@ -45,6 +45,7 @@ model User {
   personalCodeEmailSentAt DateTime?
   registrationStatus      RegistrationStatus @default(PENDING_VERIFICATION)
   role                    UserRole           @default(VOTER)
+  lastLoginAt             DateTime?
   createdAt               DateTime           @default(now())
   updatedAt               DateTime           @updatedAt
   votes                   MockVote[]
