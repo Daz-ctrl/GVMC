@@ -4,6 +4,7 @@ const cookieParser = require('cookie-parser');
 const helmet = require('helmet');
 const env = require('./config/env');
 const prisma = require('./config/prisma');
+const { sanitizeDbError } = require('./config/dbEnv');
 const { apiLimiter } = require('./middleware/rateLimitMiddleware');
 const { verifyCsrf } = require('./middleware/csrfMiddleware');
 const authRoutes = require('./routes/authRoutes');
@@ -41,17 +42,24 @@ function createApp() {
     const missingEnv = env.getMissingProdEnvVars();
     try {
       await prisma.$queryRaw`SELECT 1`;
+      const adminCount = await prisma.admin.count();
       res.json({
         status: missingEnv.length === 0 ? 'ok' : 'degraded',
         database: 'connected',
+        tablesReady: true,
+        adminSeeded: adminCount > 0,
         missingEnv,
         service: 'gvmc-vote-portal-demo',
       });
     } catch (err) {
-      console.error('Healthcheck database failure:', err);
+      const safeErr = sanitizeDbError(err);
+      console.error('Healthcheck database failure:', safeErr);
       res.status(503).json({
         status: 'error',
-        database: 'disconnected',
+        database: safeErr.code === 'P2021' ? 'connected-not-migrated' : 'disconnected',
+        tablesReady: false,
+        dbErrorCode: safeErr.code,
+        dbErrorMessage: safeErr.message,
         missingEnv,
         service: 'gvmc-vote-portal-demo',
       });

@@ -1,4 +1,7 @@
 const { PrismaClient } = require('@prisma/client');
+const { configureDatabaseEnv } = require('./dbEnv');
+
+configureDatabaseEnv();
 
 const globalForPrisma = globalThis;
 

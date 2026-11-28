@@ -1,3 +1,7 @@
+const { configureDatabaseEnv, sanitizeDbError } = require('../backend/config/dbEnv');
+
+configureDatabaseEnv();
+
 const prisma = require('../backend/config/prisma');
 const { seedDatabase } = require('../backend/prisma/seed');
 const { createApp } = require('../backend/server');
@@ -30,13 +34,28 @@ async function ensureSeededOnce() {
 module.exports = async (req, res) => {
   const pathname = (req.url || '').split('?')[0];
   if (pathname.startsWith('/api/') && !NON_DB_PATHS.has(pathname)) {
+    if (!process.env.DATABASE_URL) {
+      return res.status(503).json({
+        error:
+          'DATABASE_URL is not configured in Vercel Environment Variables. Add your Neon connection string and redeploy.',
+      });
+    }
+
     try {
       await ensureSeededOnce();
     } catch (err) {
-      console.error('Database initialization error on serverless request:', err);
+      const safeErr = sanitizeDbError(err);
+      console.error('Database initialization error on serverless request:', safeErr);
+
+      if (safeErr.code === 'P2021') {
+        return res.status(503).json({
+          error:
+            'Neon database connected, but schema tables are not migrated yet (P2021). Trigger a Redeploy in Vercel (without build cache) so Prisma migrations apply.',
+        });
+      }
+
       return res.status(503).json({
-        error:
-          'Neon database is not ready yet. Verify DATABASE_URL in Vercel Environment Variables and ensure Prisma migrations have been applied.',
+        error: `Neon database error (${safeErr.code}): ${safeErr.message}`,
       });
     }
   }

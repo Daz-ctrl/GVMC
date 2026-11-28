@@ -1,8 +1,10 @@
 const crypto = require('crypto');
 const path = require('path');
 const dotenv = require('dotenv');
+const { configureDatabaseEnv } = require('./dbEnv');
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+configureDatabaseEnv();
 
 const isProd = process.env.NODE_ENV === 'production';
 const isVercel = process.env.VERCEL === '1' || process.env.VERCEL === 'true';

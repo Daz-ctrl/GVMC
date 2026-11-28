@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
+const { configureDatabaseEnv } = require('../backend/config/dbEnv');
 
 const rootDir = path.resolve(__dirname, '..');
 const frontendDir = path.join(rootDir, 'frontend');
@@ -16,8 +17,8 @@ execSync('npx prisma generate --schema=backend/prisma/schema.prisma', {
   cwd: rootDir,
 });
 
-const migrationUrl = process.env.DIRECT_URL || process.env.DATABASE_URL;
-if (migrationUrl) {
+const { hasDatabaseUrl, migrationUrl } = configureDatabaseEnv();
+if (hasDatabaseUrl && migrationUrl) {
   console.log('Database URL detected. Applying Prisma migrations to PostgreSQL (Neon)...');
   execSync('npx prisma migrate deploy --schema=backend/prisma/schema.prisma', {
     stdio: 'inherit',
@@ -33,6 +34,6 @@ if (migrationUrl) {
   });
 } else {
   console.warn(
-    'Warning: DATABASE_URL / DIRECT_URL is not set in build environment. Skipping automatic migrate deploy and seed.'
+    'Warning: DATABASE_URL is not set in build environment. Skipping automatic migrate deploy and seed.'
   );
 }
