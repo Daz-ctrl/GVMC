@@ -93,6 +93,7 @@ async function runTests() {
     process.env.DATABASE_URL = databaseUrl;
     process.env.NODE_ENV = 'test';
     process.env.DISABLE_RATE_LIMIT = 'true';
+    process.env.SEED_SAMPLE_VOTERS = 'true';
 
     execSync('npx prisma migrate deploy --schema=backend/prisma/schema.prisma', {
       stdio: 'inherit',

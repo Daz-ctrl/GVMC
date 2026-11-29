@@ -80,8 +80,9 @@ async function seedDatabase() {
     });
   }
 
-  const existingUsers = await prisma.user.count();
-  if (existingUsers === 0) {
+  const shouldSeedSampleVoters = process.env.SEED_SAMPLE_VOTERS === 'true';
+  const existingUsers = shouldSeedSampleVoters ? await prisma.user.count() : -1;
+  if (shouldSeedSampleVoters && existingUsers === 0) {
     const demoPasswordHash = await hashSecret('DemoUser@2026');
     const demoCodeHash = await hashSecret('123456');
 
