@@ -5,16 +5,40 @@ const { hashSecret, hashCmfsCode, maskCmfsCode } = require('../services/cryptoSe
 async function seedDatabase() {
   const adminPasswordHash = await hashSecret(env.adminDefault.password);
 
-  await prisma.admin.upsert({
+  const existingTargetAdmin = await prisma.admin.findUnique({
     where: { username: env.adminDefault.username },
-    update: {},
-    create: {
-      username: env.adminDefault.username,
-      fullName: 'Portal Demo Administrator',
-      passwordHash: adminPasswordHash,
-      role: 'ADMIN',
-    },
   });
+
+  if (existingTargetAdmin) {
+    await prisma.admin.update({
+      where: { id: existingTargetAdmin.id },
+      data: { passwordHash: adminPasswordHash },
+    });
+  } else {
+    const legacyDefaultAdmin =
+      env.adminDefault.username !== 'gvmc_admin'
+        ? await prisma.admin.findUnique({ where: { username: 'gvmc_admin' } })
+        : null;
+
+    if (legacyDefaultAdmin) {
+      await prisma.admin.update({
+        where: { id: legacyDefaultAdmin.id },
+        data: {
+          username: env.adminDefault.username,
+          passwordHash: adminPasswordHash,
+        },
+      });
+    } else {
+      await prisma.admin.create({
+        data: {
+          username: env.adminDefault.username,
+          fullName: 'Portal Demo Administrator',
+          passwordHash: adminPasswordHash,
+          role: 'ADMIN',
+        },
+      });
+    }
+  }
 
   const existingElection = await prisma.mockElection.findFirst({
     where: { title: 'GVMC Educational Mock Civic Priorities Poll 2026' },

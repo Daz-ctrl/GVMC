@@ -269,8 +269,8 @@ async function runTests() {
     // 10. Administrator login, stats, filtering, sorting, status update, audit logs & Excel export
     await admin.ensureCsrf();
     const adminLoginRes = await admin.request('POST', '/api/admin/login', {
-      username: 'gvmc_admin',
-      password: process.env.ADMIN_DEFAULT_PASSWORD || 'Admin@Gvmc2026!',
+      username: process.env.ADMIN_DEFAULT_USERNAME || 'admin',
+      password: process.env.ADMIN_DEFAULT_PASSWORD || 'admin1234',
     });
     assert.equal(adminLoginRes.status, 200);
 

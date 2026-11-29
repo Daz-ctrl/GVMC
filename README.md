@@ -150,7 +150,7 @@ This repository is preconfigured for zero-local-cache serverless deployment on *
 
 | Role | Identifier | Password | Notes |
 |---|---|---|---|
-| **Administrator** | Username: `gvmc_admin` | `Admin@Gvmc2026!` | Configured in `.env` (`ADMIN_DEFAULT_*`) |
+| **Administrator** | Username: `admin` | `admin1234` | Configured in `.env` (`ADMIN_DEFAULT_*`) |
 | **Sample Voter 1** | Phone: `9000010001` | `DemoUser@2026` | Demo Personal Code: `123456` |
 | **Sample Voter 2** | Phone: `9000010002` | `DemoUser@2026` | Demo Personal Code: `123456` |
 

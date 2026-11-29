@@ -69,8 +69,8 @@ module.exports = {
     from: process.env.SMTP_FROM || 'GVMC Vote Casting Portal (Demo) <noreply@gvmc-demo.local>',
   },
   adminDefault: {
-    username: process.env.ADMIN_DEFAULT_USERNAME || 'gvmc_admin',
-    password: process.env.ADMIN_DEFAULT_PASSWORD || 'Admin@Gvmc2026!',
+    username: process.env.ADMIN_DEFAULT_USERNAME || 'admin',
+    password: process.env.ADMIN_DEFAULT_PASSWORD || 'admin1234',
   },
   supabase: {
     url: (process.env.SUPABASE_URL || '').trim(),
