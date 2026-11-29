@@ -268,8 +268,15 @@ document.addEventListener('DOMContentLoaded', () => {
         : 'No quality telemetry recorded';
 
       const photoBlock = user.faceImageUrl
-        ? `<dt>Verification Photo</dt><dd><img src="${escapeHtml(user.faceImageUrl)}" alt="Verification photo" style="max-width:180px; border-radius:8px; border:1px solid var(--slate-200); margin-top:4px;" /></dd>`
-        : '';
+        ? `<dt>Verification Photo</dt>
+           <dd>
+             <img src="${escapeHtml(user.faceImageUrl)}" alt="Captured registration verification photo" style="max-width:220px; width:100%; border-radius:8px; border:1px solid var(--slate-200); margin-top:4px; display:block;" />
+             <div class="field-hint" style="margin-top:4px;">
+               Private signed preview (expires in 2 mins) &bull;
+               <a href="${escapeHtml(user.faceImageUrl)}" target="_blank" rel="noopener noreferrer">Open full photo</a>
+             </div>
+           </dd>`
+        : `<dt>Verification Photo</dt><dd><span class="field-hint">No photo stored for this record</span></dd>`;
 
       detailFields.innerHTML = `
         <dt>Account ID</dt><dd>#${user.id}</dd>
