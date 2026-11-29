@@ -314,9 +314,20 @@ async function runTests() {
     const headers = sheet.getRow(4).values.slice(1);
     assert.ok(headers.includes('Face Verification'));
     assert.ok(headers.includes('Last Login'));
+    assert.ok(headers.includes('Verification Photo'));
     assert.ok(!headers.includes('Password'));
     assert.ok(!headers.includes('Personal Code'));
     assert.ok(!headers.includes('Selected Option'));
+
+    // Verify ExcelJS image embedding directly with a sample JPEG buffer
+    const { buildRegistrationsWorkbook } = require('../backend/services/excelService');
+    const imgWbBuffer = await buildRegistrationsWorkbook([dbUser], 'admin', {
+      [dbUser.id]: { buffer: Buffer.alloc(300, 0xff), extension: 'jpeg' },
+    });
+    const imgWb = new ExcelJS.Workbook();
+    await imgWb.xlsx.load(Buffer.from(imgWbBuffer));
+    const imgSheet = imgWb.getWorksheet('Registered Accounts');
+    assert.equal(imgSheet.getImages().length, 1);
 
     const csvRes = await admin.request('GET', '/api/admin/users/export-csv');
     assert.equal(csvRes.status, 200);

@@ -134,10 +134,38 @@ async function createSignedFaceImageUrl(objectPath, expiresInSeconds = 120) {
   return data.signedUrl;
 }
 
+async function downloadFaceImageBuffer(objectPath) {
+  if (!objectPath) return null;
+  const client = getSupabaseAdmin();
+  if (!client) return null;
+
+  const { data, error } = await client.storage
+    .from(env.supabase.bucket)
+    .download(objectPath);
+
+  if (error || !data) {
+    console.error('Failed to download verification photo:', error?.message);
+    return null;
+  }
+
+  const arrayBuffer = await data.arrayBuffer();
+  const extMatch = objectPath.toLowerCase().match(/\.(png|jpeg|jpg|webp)$/);
+  const ext = extMatch ? (extMatch[1] === 'jpg' ? 'jpeg' : extMatch[1]) : 'jpeg';
+  // ExcelJS addImage natively supports jpeg and png
+  if (ext !== 'jpeg' && ext !== 'png') {
+    return null;
+  }
+  return {
+    buffer: Buffer.from(arrayBuffer),
+    extension: ext,
+  };
+}
+
 module.exports = {
   isStorageConfigured,
   uploadFaceImage,
   deleteFaceImage,
   createSignedFaceImageUrl,
+  downloadFaceImageBuffer,
   parseImageDataUrl,
 };

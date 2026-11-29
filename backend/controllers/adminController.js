@@ -1,7 +1,7 @@
 const prisma = require('../config/prisma');
 const { verifySecret } = require('../services/cryptoService');
 const { buildRegistrationsWorkbook, buildRegistrationsCsv } = require('../services/excelService');
-const { createSignedFaceImageUrl } = require('../services/storageService');
+const { createSignedFaceImageUrl, downloadFaceImageBuffer } = require('../services/storageService');
 const { logAdminAction } = require('../services/auditService');
 const { signSessionToken, setSessionCookie, clearSessionCookie } = require('../middleware/authMiddleware');
 const { getOrIssueCsrfToken } = require('../middleware/csrfMiddleware');
@@ -426,6 +426,7 @@ async function fetchFilteredExportUsers(query) {
       cmfsCodeMasked: true,
       workingBranch: true,
       faceQualityStatus: true,
+      faceImagePath: true,
       registrationStatus: true,
       lastLoginAt: true,
       createdAt: true,
@@ -435,10 +436,32 @@ async function fetchFilteredExportUsers(query) {
   return { users, filters: { search: search ? '[REDACTED_QUERY]' : '', branch, status } };
 }
 
+async function fetchUserPhotoBuffers(users) {
+  const map = {};
+  const usersWithPhotos = users.filter((u) => Boolean(u.faceImagePath));
+  const chunkSize = 10;
+
+  for (let i = 0; i < usersWithPhotos.length; i += chunkSize) {
+    const chunk = usersWithPhotos.slice(i, i + chunkSize);
+    const results = await Promise.all(
+      chunk.map(async (u) => {
+        const media = await downloadFaceImageBuffer(u.faceImagePath);
+        return [u.id, media];
+      })
+    );
+    for (const [id, media] of results) {
+      if (media) map[id] = media;
+    }
+  }
+
+  return map;
+}
+
 async function exportUsersExcel(req, res) {
   try {
     const { users, filters } = await fetchFilteredExportUsers(req.query);
-    const buffer = await buildRegistrationsWorkbook(users, req.admin.username);
+    const imageBuffersByUserId = await fetchUserPhotoBuffers(users);
+    const buffer = await buildRegistrationsWorkbook(users, req.admin.username, imageBuffersByUserId);
 
     await logAdminAction({
       adminId: req.admin.id,

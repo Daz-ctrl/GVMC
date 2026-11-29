@@ -25,7 +25,7 @@ function formatUtcTimestamp(dateVal) {
   return new Date(dateVal).toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
 }
 
-const EXPORT_COLUMNS = [
+const BASE_COLUMNS = [
   { header: 'ID', key: 'id', width: 10 },
   { header: 'First Name', key: 'firstName', width: 18 },
   { header: 'Last Name', key: 'lastName', width: 18 },
@@ -37,6 +37,11 @@ const EXPORT_COLUMNS = [
   { header: 'Registration Date', key: 'registrationDate', width: 22 },
   { header: 'Last Login', key: 'lastLogin', width: 22 },
   { header: 'Status', key: 'status', width: 22 },
+];
+
+const EXCEL_COLUMNS = [
+  ...BASE_COLUMNS,
+  { header: 'Verification Photo', key: 'verificationPhoto', width: 16 },
 ];
 
 function mapUserToExportRow(user) {
@@ -57,7 +62,6 @@ function mapUserToExportRow(user) {
 
 function escapeCsvCell(value) {
   let str = String(value ?? '');
-  // Guard against spreadsheet formula injection on free-text fields
   if (/^[=+\-@\t\r]/.test(str)) {
     str = `'${str}`;
   }
@@ -68,15 +72,15 @@ function escapeCsvCell(value) {
 }
 
 function buildRegistrationsCsv(users) {
-  const headerLine = EXPORT_COLUMNS.map((c) => escapeCsvCell(c.header)).join(',');
+  const headerLine = BASE_COLUMNS.map((c) => escapeCsvCell(c.header)).join(',');
   const dataLines = users.map((user) => {
     const mapped = mapUserToExportRow(user);
-    return EXPORT_COLUMNS.map((col) => escapeCsvCell(mapped[col.key])).join(',');
+    return BASE_COLUMNS.map((col) => escapeCsvCell(mapped[col.key])).join(',');
   });
   return [headerLine, ...dataLines].join('\r\n');
 }
 
-async function buildRegistrationsWorkbook(users, adminUsername) {
+async function buildRegistrationsWorkbook(users, adminUsername, imageBuffersByUserId = {}) {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'GVMC Vote Casting Portal (Educational Demo)';
   workbook.created = new Date();
@@ -85,26 +89,26 @@ async function buildRegistrationsWorkbook(users, adminUsername) {
     views: [{ state: 'frozen', ySplit: 4 }],
   });
 
-  sheet.mergeCells('A1:K1');
+  sheet.mergeCells('A1:L1');
   const titleCell = sheet.getCell('A1');
-  titleCell.value = 'GVMC Vote Casting Portal — Permitted Registration Export (Educational Demonstration)';
+  titleCell.value = 'GVMC Vote Casting Portal — Registration Export (Educational Demonstration)';
   titleCell.font = { name: 'Segoe UI', size: 13, bold: true, color: { argb: 'FF0F2D52' } };
 
-  sheet.mergeCells('A2:K2');
+  sheet.mergeCells('A2:L2');
   const noteCell = sheet.getCell('A2');
-  noteCell.value = `Exported by: ${adminUsername} | Generated: ${new Date().toISOString()} | Privacy Notice: No biometric images, passwords, personal codes, or mock vote selections are included.`;
+  noteCell.value = `Exported by: ${adminUsername} | Generated: ${new Date().toISOString()} | Notice: Passwords, personal codes, and mock vote selections are never included.`;
   noteCell.font = { name: 'Segoe UI', size: 9, italic: true, color: { argb: 'FF475569' } };
 
   sheet.addRow([]);
 
-  EXPORT_COLUMNS.forEach((col, idx) => {
+  EXCEL_COLUMNS.forEach((col, idx) => {
     const sheetCol = sheet.getColumn(idx + 1);
     sheetCol.width = col.width;
     sheetCol.key = col.key;
   });
 
   const headerRow = sheet.getRow(4);
-  headerRow.values = EXPORT_COLUMNS.map((c) => c.header);
+  headerRow.values = EXCEL_COLUMNS.map((c) => c.header);
   headerRow.height = 24;
   headerRow.eachCell((cell) => {
     cell.font = { name: 'Segoe UI', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
@@ -120,9 +124,16 @@ async function buildRegistrationsWorkbook(users, adminUsername) {
   });
 
   users.forEach((user, index) => {
-    const row = sheet.addRow(mapUserToExportRow(user));
+    const mediaItem = imageBuffersByUserId[user.id] || null;
+    const rowData = {
+      ...mapUserToExportRow(user),
+      verificationPhoto: mediaItem ? '' : 'Not Available',
+    };
+    const row = sheet.addRow(rowData);
 
     row.font = { name: 'Segoe UI', size: 10, color: { argb: 'FF1E293B' } };
+    row.alignment = { vertical: 'middle' };
+
     if (index % 2 === 1) {
       row.eachCell((cell) => {
         cell.fill = {
@@ -130,6 +141,20 @@ async function buildRegistrationsWorkbook(users, adminUsername) {
           pattern: 'solid',
           fgColor: { argb: 'FFF8FAFC' },
         };
+      });
+    }
+
+    if (mediaItem && mediaItem.buffer) {
+      row.height = 50;
+      const imageId = workbook.addImage({
+        buffer: mediaItem.buffer,
+        extension: mediaItem.extension || 'jpeg',
+      });
+      // Row 4 is header (0-indexed row 3); data rows start at 0-indexed row 4
+      sheet.addImage(imageId, {
+        tl: { col: 11.1, row: 4 + index + 0.08 },
+        ext: { width: 72, height: 54 },
+        editAs: 'oneCell',
       });
     }
   });
