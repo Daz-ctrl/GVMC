@@ -3,10 +3,14 @@ const env = require('../config/env');
 
 let cachedTransporter = null;
 
+function isSmtpConfigured() {
+  return Boolean(env.smtp.host && env.smtp.user && env.smtp.pass);
+}
+
 function getTransporter() {
   if (cachedTransporter) return cachedTransporter;
 
-  if (env.smtp.host && env.smtp.user && env.smtp.pass) {
+  if (isSmtpConfigured()) {
     cachedTransporter = nodemailer.createTransport({
       host: env.smtp.host,
       port: env.smtp.port,
@@ -19,7 +23,15 @@ function getTransporter() {
     return cachedTransporter;
   }
 
-  // Educational demo fallback when SMTP credentials are not configured
+  if (env.isProd || env.isVercel) {
+    const err = new Error(
+      'Gmail SMTP is not configured. Add SMTP_USER and SMTP_PASS (16-char Google App Password) in Vercel Environment Variables and redeploy.'
+    );
+    err.statusCode = 503;
+    throw err;
+  }
+
+  // Local dev/test fallback when SMTP credentials are omitted
   cachedTransporter = nodemailer.createTransport({
     jsonTransport: true,
   });
@@ -28,7 +40,7 @@ function getTransporter() {
 
 async function sendPersonalCodeEmail({ to, firstName, personalCode, isRegenerated = false }) {
   const transporter = getTransporter();
-  const isSmtpConfigured = Boolean(env.smtp.host && env.smtp.user && env.smtp.pass);
+  const smtpActive = isSmtpConfigured();
 
   const subject = isRegenerated
     ? 'GVMC Vote Casting Portal (Demo) — New 6-Digit Personal Code'
@@ -82,7 +94,7 @@ async function sendPersonalCodeEmail({ to, firstName, personalCode, isRegenerate
   });
 
   return {
-    deliveredVia: isSmtpConfigured ? 'smtp' : 'demo-json-transport',
+    deliveredVia: smtpActive ? 'smtp' : 'demo-json-transport',
     messageId: info.messageId,
   };
 }
@@ -98,4 +110,5 @@ function escapeHtml(str) {
 
 module.exports = {
   sendPersonalCodeEmail,
+  isSmtpConfigured,
 };

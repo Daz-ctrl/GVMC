@@ -208,6 +208,9 @@ async function sendRegistrationPersonalCodeEmail(req, res) {
     });
   } catch (err) {
     console.error('Email delivery error:', err);
+    if (err.statusCode === 503) {
+      return res.status(503).json({ error: err.message });
+    }
     return res.status(500).json({ error: 'Failed to send personal code email. Please try again.' });
   }
 }

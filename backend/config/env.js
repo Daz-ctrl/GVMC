@@ -60,14 +60,21 @@ module.exports = {
     'gvmc-email-token-enc-key',
     'dev-only-token-encryption-key-32-chars'
   ),
-  smtp: {
-    host: process.env.SMTP_HOST || '',
-    port: Number(process.env.SMTP_PORT) || 587,
-    secure: process.env.SMTP_SECURE === 'true',
-    user: process.env.SMTP_USER || '',
-    pass: process.env.SMTP_PASS || '',
-    from: process.env.SMTP_FROM || 'GVMC Vote Casting Portal (Demo) <noreply@gvmc-demo.local>',
-  },
+  smtp: (() => {
+    const user = (process.env.SMTP_USER || process.env.GMAIL_USER || '').trim();
+    const pass = (process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, '');
+    const isGmailUser = /@gmail\.com$/i.test(user);
+    const host = (process.env.SMTP_HOST || (isGmailUser ? 'smtp.gmail.com' : '')).trim();
+    const port = Number(process.env.SMTP_PORT) || (host === 'smtp.gmail.com' ? 465 : 587);
+    const secure =
+      process.env.SMTP_SECURE !== undefined
+        ? process.env.SMTP_SECURE === 'true'
+        : port === 465;
+    const from =
+      (process.env.SMTP_FROM || '').trim() ||
+      (user ? `GVMC Vote Casting Portal <${user}>` : 'GVMC Vote Casting Portal <noreply@gvmc-demo.local>');
+    return { host, port, secure, user, pass, from };
+  })(),
   adminDefault: {
     username: process.env.ADMIN_DEFAULT_USERNAME || 'admin',
     password: process.env.ADMIN_DEFAULT_PASSWORD || 'admin1234',

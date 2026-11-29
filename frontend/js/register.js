@@ -610,7 +610,9 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       showAlert(
         emailDeliveryAlert,
-        `${data.message} (${data.deliveredVia === 'smtp' ? 'Delivered via SMTP' : 'Demo mail transport'})`,
+        data.deliveredVia === 'smtp'
+          ? `${data.message} Please check your Gmail inbox (and Spam folder).`
+          : `${data.message} (Local dev transport)`,
         'success'
       );
       sendEmailBtn.textContent = 'Email Sent';

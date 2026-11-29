@@ -6,6 +6,7 @@ const env = require('./config/env');
 const prisma = require('./config/prisma');
 const { sanitizeDbError } = require('./config/dbEnv');
 const { isStorageConfigured } = require('./services/storageService');
+const { isSmtpConfigured } = require('./services/emailService');
 const { apiLimiter } = require('./middleware/rateLimitMiddleware');
 const { verifyCsrf } = require('./middleware/csrfMiddleware');
 const authRoutes = require('./routes/authRoutes');
@@ -42,6 +43,7 @@ function createApp() {
   app.get('/api/health', async (req, res) => {
     const missingEnv = env.getMissingProdEnvVars();
     const storageConfigured = isStorageConfigured();
+    const smtpConfigured = isSmtpConfigured();
     try {
       await prisma.$queryRaw`SELECT 1`;
       const adminCount = await prisma.admin.count();
@@ -51,6 +53,7 @@ function createApp() {
         tablesReady: true,
         adminSeeded: adminCount > 0,
         storageConfigured,
+        smtpConfigured,
         missingEnv,
         service: 'gvmc-vote-portal-demo',
       });
