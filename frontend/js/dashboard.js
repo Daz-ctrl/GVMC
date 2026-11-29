@@ -59,7 +59,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.getElementById('header-user-pill').textContent = `${voter.firstName} ${voter.lastName}`;
     document.getElementById('welcome-heading').textContent = `Welcome, ${voter.firstName}!`;
-    document.getElementById('voter-branch-meta').textContent = `${voter.workingBranch} • Demo Account #${voter.id}`;
+    document.getElementById('voter-branch-meta').textContent = `${voter.designation && voter.designation !== '—' ? `${voter.designation} • ` : ''}${voter.officeLocation || voter.workingBranch} • Demo Account #${voter.id}`;
 
     document.getElementById('card-reg-status').textContent =
       STATUS_LABELS[voter.registrationStatus] || voter.registrationStatus;
@@ -70,7 +70,9 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('summary-phone').textContent = voter.phoneNumber;
     document.getElementById('summary-email').textContent = voter.email;
     document.getElementById('summary-cmfs').textContent = voter.cmfsCodeMasked;
-    document.getElementById('summary-branch').textContent = voter.workingBranch;
+    document.getElementById('summary-office-code').textContent = voter.officeCode || '—';
+    document.getElementById('summary-designation').textContent = voter.designation || '—';
+    document.getElementById('summary-branch').textContent = voter.officeLocation || voter.workingBranch;
 
     if (!election) {
       document.getElementById('card-election-status').textContent = 'No Active Election';

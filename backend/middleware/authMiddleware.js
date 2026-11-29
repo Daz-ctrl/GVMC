@@ -56,6 +56,8 @@ function requireRole(expectedRole) {
             email: true,
             phoneNumber: true,
             cmfsCodeMasked: true,
+            officeCode: true,
+            designation: true,
             workingBranch: true,
             faceQualityStatus: true,
             registrationStatus: true,

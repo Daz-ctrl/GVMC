@@ -26,7 +26,10 @@ function validateRegistrationInput(body) {
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   const phoneNumber = normalizePhoneNumber(body.phoneNumber);
   const cmfsCode = typeof body.cmfsCode === 'string' ? body.cmfsCode.trim().toUpperCase() : '';
-  const workingBranch = typeof body.workingBranch === 'string' ? body.workingBranch.trim() : '';
+  const officeCode = typeof body.officeCode === 'string' ? body.officeCode.trim().toUpperCase() : '';
+  const designation = typeof body.designation === 'string' ? body.designation.trim() : '';
+  const rawLocation = body.officeLocation ?? body.workingBranch;
+  const officeLocation = typeof rawLocation === 'string' ? rawLocation.trim() : '';
   const password = typeof body.password === 'string' ? body.password : '';
   const confirmPassword = typeof body.confirmPassword === 'string' ? body.confirmPassword : '';
   const faceVerification = body.faceVerification;
@@ -61,10 +64,22 @@ function validateRegistrationInput(body) {
     fieldErrors.cmfsCode = 'CMFS Code (Demo Identifier) must be 64 characters or fewer.';
   }
 
-  if (!workingBranch) {
-    fieldErrors.workingBranch = 'Working branch is required.';
-  } else if (workingBranch.length < 2 || workingBranch.length > 120) {
-    fieldErrors.workingBranch = 'Working branch must be between 2 and 120 characters.';
+  if (!officeCode) {
+    fieldErrors.officeCode = 'Office Code is required.';
+  } else if (officeCode.length > 64) {
+    fieldErrors.officeCode = 'Office Code must be 64 characters or fewer.';
+  }
+
+  if (!designation) {
+    fieldErrors.designation = 'Designation is required.';
+  } else if (designation.length < 2 || designation.length > 100) {
+    fieldErrors.designation = 'Designation must be between 2 and 100 characters.';
+  }
+
+  if (!officeLocation) {
+    fieldErrors.officeLocation = 'Office location is required.';
+  } else if (officeLocation.length < 2 || officeLocation.length > 120) {
+    fieldErrors.officeLocation = 'Office location must be between 2 and 120 characters.';
   }
 
   if (!password) {
@@ -116,7 +131,10 @@ function validateRegistrationInput(body) {
       email,
       phoneNumber,
       cmfsCode,
-      workingBranch,
+      officeCode,
+      designation,
+      officeLocation,
+      workingBranch: officeLocation,
       password,
       faceVerification: faceVerification
         ? {

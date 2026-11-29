@@ -105,9 +105,9 @@
 
         <div class="toolbar" style="margin-bottom: 1rem;">
           <div class="filter-group">
-            <input type="text" id="filter-search" placeholder="Search ID, name, Gmail, phone, or CMFS..." />
+            <input type="text" id="filter-search" placeholder="Search ID, name, Gmail, phone, CMFS, office code, designation, or location..." />
             <select id="filter-branch">
-              <option value="ALL">All Working Branches</option>
+              <option value="ALL">All Office Locations</option>
             </select>
             <select id="filter-status">
               <option value="ALL">All Statuses</option>
@@ -133,7 +133,9 @@
                 <th>Gmail</th>
                 <th>Phone Number</th>
                 <th>CMFS Code</th>
-                <th class="sortable" data-sort="workingBranch">Working Branch <span class="sort-ind"></span></th>
+                <th class="sortable" data-sort="officeCode">Office Code <span class="sort-ind"></span></th>
+                <th class="sortable" data-sort="designation">Designation <span class="sort-ind"></span></th>
+                <th class="sortable" data-sort="workingBranch">Office Location <span class="sort-ind"></span></th>
                 <th class="sortable" data-sort="faceQualityStatus">Face Verification <span class="sort-ind"></span></th>
                 <th class="sortable" data-sort="createdAt">Registration Date <span class="sort-ind"></span></th>
                 <th class="sortable" data-sort="registrationStatus">Status <span class="sort-ind"></span></th>
@@ -142,7 +144,7 @@
             </thead>
             <tbody id="users-table-body">
               <tr>
-                <td colspan="11" style="text-align: center; padding: 2rem;">Loading registered accounts...</td>
+                <td colspan="13" style="text-align: center; padding: 2rem;">Loading registered accounts...</td>
               </tr>
             </tbody>
           </table>
@@ -161,7 +163,7 @@
       <!-- Branch Breakdown & Audit Logs -->
       <div class="dashboard-grid">
         <section class="card">
-          <h3 class="card-title" style="font-size: 1.05rem;">Registrations by Working Branch</h3>
+          <h3 class="card-title" style="font-size: 1.05rem;">Registrations by Office Location</h3>
           <div id="branch-stats-list" style="margin-top: 0.9rem;"></div>
         </section>
 
@@ -216,7 +218,7 @@
       <div class="alert alert-info" style="margin-top: 1rem;">
         <div id="export-scope-summary" style="font-weight: 600;"></div>
         <div style="font-size: 0.82rem; margin-top: 0.35rem;">
-          Included columns: ID, First Name, Last Name, Gmail, Phone Number, CMFS Code (Masked), Working Branch, Face Verification Status, Registration Date, Last Login, Status, and Verification Photo (embedded in .xlsx exports).<br />
+          Included columns: ID, First Name, Last Name, Gmail, Phone Number, CMFS Code (Masked), Office Code, Designation, Office Location, Face Verification Status, Registration Date, Last Login, Status, and Verification Photo (embedded in .xlsx exports).<br />
           Excluded for privacy: Passwords, Personal Codes, and Mock Vote Selections.
         </div>
       </div>

@@ -175,7 +175,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (data.users.length === 0) {
         tableBody.innerHTML =
-          '<tr><td colspan="11" style="text-align:center; padding:1.75rem; color:var(--slate-500);">No matching accounts found.</td></tr>';
+          '<tr><td colspan="13" style="text-align:center; padding:1.75rem; color:var(--slate-500);">No matching accounts found.</td></tr>';
       } else {
         tableBody.innerHTML = data.users
           .map(
@@ -187,6 +187,8 @@ document.addEventListener('DOMContentLoaded', () => {
             <td>${escapeHtml(u.email)}</td>
             <td>${escapeHtml(u.phoneNumber)}</td>
             <td><code>${escapeHtml(u.cmfsCodeMasked)}</code></td>
+            <td>${escapeHtml(u.officeCode || '—')}</td>
+            <td>${escapeHtml(u.designation || '—')}</td>
             <td>${escapeHtml(u.workingBranch)}</td>
             <td>${faceBadge(u.faceQualityStatus)}</td>
             <td>${escapeHtml(formatDateTime(u.createdAt))}</td>
@@ -284,7 +286,9 @@ document.addEventListener('DOMContentLoaded', () => {
         <dt>Gmail Address</dt><dd>${escapeHtml(user.email)}</dd>
         <dt>Phone Number</dt><dd>${escapeHtml(user.phoneNumber)}</dd>
         <dt>CMFS Code</dt><dd><code>${escapeHtml(user.cmfsCodeMasked)}</code></dd>
-        <dt>Working Branch</dt><dd>${escapeHtml(user.workingBranch)}</dd>
+        <dt>Office Code</dt><dd>${escapeHtml(user.officeCode || '—')}</dd>
+        <dt>Designation</dt><dd>${escapeHtml(user.designation || '—')}</dd>
+        <dt>Office Location</dt><dd>${escapeHtml(user.officeLocation || user.workingBranch)}</dd>
         <dt>Face Verification</dt><dd>${faceBadge(user.faceQualityStatus)} <span class="field-hint">(${escapeHtml(metaSummary)})</span></dd>
         ${photoBlock}
         <dt>Registration Date</dt><dd>${escapeHtml(formatDateTime(user.createdAt))}</dd>
@@ -430,7 +434,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const isCsv = format === 'csv';
     exportModalTitle.textContent = isCsv ? 'Confirm CSV Export (.csv)' : 'Confirm Excel Export (.xlsx)';
     confirmExportBtn.textContent = isCsv ? 'Confirm & Download .csv' : 'Confirm & Download .xlsx';
-    exportScopeSummary.textContent = `Records matching current view: ${state.totalCount} account(s) (Branch: ${state.branch}, Status: ${state.status}).`;
+    exportScopeSummary.textContent = `Records matching current view: ${state.totalCount} account(s) (Office Location: ${state.branch}, Status: ${state.status}).`;
     exportModal.classList.add('open');
   }
 

@@ -37,6 +37,8 @@ model User {
   phoneNumber             String             @unique @db.VarChar(20)
   cmfsCodeHash            String             @unique @db.VarChar(128)
   cmfsCodeMasked          String             @db.VarChar(32)
+  officeCode              String?            @db.VarChar(64)
+  designation             String?            @db.VarChar(100)
   workingBranch           String             @db.VarChar(120)
   passwordHash            String             @db.VarChar(255)
   faceQualityStatus       FaceQualityStatus  @default(NOT_SUBMITTED)

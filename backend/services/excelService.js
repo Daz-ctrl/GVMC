@@ -32,7 +32,9 @@ const BASE_COLUMNS = [
   { header: 'Gmail', key: 'email', width: 28 },
   { header: 'Phone Number', key: 'phoneNumber', width: 16 },
   { header: 'CMFS Code', key: 'cmfsCodeMasked', width: 16 },
-  { header: 'Working Branch', key: 'workingBranch', width: 26 },
+  { header: 'Office Code', key: 'officeCode', width: 16 },
+  { header: 'Designation', key: 'designation', width: 22 },
+  { header: 'Office Location', key: 'officeLocation', width: 26 },
   { header: 'Face Verification', key: 'faceVerification', width: 18 },
   { header: 'Registration Date', key: 'registrationDate', width: 22 },
   { header: 'Last Login', key: 'lastLogin', width: 22 },
@@ -52,7 +54,9 @@ function mapUserToExportRow(user) {
     email: user.email,
     phoneNumber: user.phoneNumber,
     cmfsCodeMasked: user.cmfsCodeMasked,
-    workingBranch: user.workingBranch,
+    officeCode: user.officeCode || '—',
+    designation: user.designation || '—',
+    officeLocation: user.workingBranch,
     faceVerification: formatFaceStatus(user.faceQualityStatus),
     registrationDate: formatUtcTimestamp(user.createdAt),
     lastLogin: formatUtcTimestamp(user.lastLoginAt),
@@ -89,12 +93,12 @@ async function buildRegistrationsWorkbook(users, adminUsername, imageBuffersByUs
     views: [{ state: 'frozen', ySplit: 4 }],
   });
 
-  sheet.mergeCells('A1:L1');
+  sheet.mergeCells('A1:N1');
   const titleCell = sheet.getCell('A1');
   titleCell.value = 'GVMC Vote Casting Portal — Registration Export (Educational Demonstration)';
   titleCell.font = { name: 'Segoe UI', size: 13, bold: true, color: { argb: 'FF0F2D52' } };
 
-  sheet.mergeCells('A2:L2');
+  sheet.mergeCells('A2:N2');
   const noteCell = sheet.getCell('A2');
   noteCell.value = `Exported by: ${adminUsername} | Generated: ${new Date().toISOString()} | Notice: Passwords, personal codes, and mock vote selections are never included.`;
   noteCell.font = { name: 'Segoe UI', size: 9, italic: true, color: { argb: 'FF475569' } };
@@ -150,9 +154,9 @@ async function buildRegistrationsWorkbook(users, adminUsername, imageBuffersByUs
         buffer: mediaItem.buffer,
         extension: mediaItem.extension || 'jpeg',
       });
-      // Row 4 is header (0-indexed row 3); data rows start at 0-indexed row 4
+      // Row 4 is header (0-indexed row 3); data rows start at 0-indexed row 4; col 13 is column N
       sheet.addImage(imageId, {
-        tl: { col: 11.1, row: 4 + index + 0.08 },
+        tl: { col: 13.1, row: 4 + index + 0.08 },
         ext: { width: 72, height: 54 },
         editAs: 'oneCell',
       });

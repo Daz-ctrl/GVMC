@@ -455,7 +455,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const email = document.getElementById('email').value.trim().toLowerCase();
     const phoneNumber = normalizePhone(document.getElementById('phoneNumber').value);
     const cmfsCode = document.getElementById('cmfsCode').value.trim().toUpperCase();
-    const workingBranch = document.getElementById('workingBranch').value.trim();
+    const officeCode = document.getElementById('officeCode').value.trim().toUpperCase();
+    const designation = document.getElementById('designation').value.trim();
+    const officeLocation = document.getElementById('officeLocation').value.trim();
     const password = passwordInput.value;
     const confirmPassword = document.getElementById('confirmPassword').value;
     const consent = faceConsentEl.checked;
@@ -485,8 +487,19 @@ document.addEventListener('DOMContentLoaded', () => {
       setFieldError('cmfsCode', 'CMFS Code (Demo Identifier) must be 64 characters or fewer.');
       hasError = true;
     }
-    if (!workingBranch || workingBranch.length < 2) {
-      setFieldError('workingBranch', 'Please enter your working branch (at least 2 characters).');
+    if (!officeCode) {
+      setFieldError('officeCode', 'Office Code is required.');
+      hasError = true;
+    } else if (officeCode.length > 64) {
+      setFieldError('officeCode', 'Office Code must be 64 characters or fewer.');
+      hasError = true;
+    }
+    if (!designation || designation.length < 2) {
+      setFieldError('designation', 'Please enter your designation (at least 2 characters).');
+      hasError = true;
+    }
+    if (!officeLocation || officeLocation.length < 2) {
+      setFieldError('officeLocation', 'Please enter your office location (at least 2 characters).');
       hasError = true;
     }
     if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,72}$/.test(password)) {
@@ -531,7 +544,9 @@ document.addEventListener('DOMContentLoaded', () => {
           email,
           phoneNumber,
           cmfsCode,
-          workingBranch,
+          officeCode,
+          designation,
+          officeLocation,
           password,
           confirmPassword,
           faceVerification: {

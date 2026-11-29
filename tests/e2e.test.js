@@ -141,7 +141,9 @@ async function runTests() {
       email: 'not-an-email',
       phoneNumber: '123',
       cmfsCode: '',
-      workingBranch: '',
+      officeCode: '',
+      designation: '',
+      officeLocation: '',
       password: 'weak',
       confirmPassword: 'different',
       faceVerification: {
@@ -156,12 +158,14 @@ async function runTests() {
     assert.ok(badRegJson.fieldErrors.email);
     assert.ok(badRegJson.fieldErrors.phoneNumber);
     assert.ok(badRegJson.fieldErrors.cmfsCode);
-    assert.ok(badRegJson.fieldErrors.workingBranch);
+    assert.ok(badRegJson.fieldErrors.officeCode);
+    assert.ok(badRegJson.fieldErrors.designation);
+    assert.ok(badRegJson.fieldErrors.officeLocation);
     assert.ok(badRegJson.fieldErrors.password);
     assert.ok(badRegJson.fieldErrors.confirmPassword);
     assert.ok(badRegJson.fieldErrors.faceVerification);
 
-    // 4. Successful registration (free-form CMFS code and free-form working branch)
+    // 4. Successful registration (free-form CMFS code, office code, designation & office location)
     const sampleJpegBase64 = `data:image/jpeg;base64,${Buffer.alloc(300, 0xab).toString('base64')}`;
     const validRegPayload = {
       firstName: 'Surya',
@@ -169,7 +173,9 @@ async function runTests() {
       email: 'surya.kiran.demo@gmail.com',
       phoneNumber: '9876543210',
       cmfsCode: 'DEMO7741',
-      workingBranch: 'Custom Ward 12 Office',
+      officeCode: 'OFF-12A',
+      designation: 'Assistant Engineer',
+      officeLocation: 'Custom Ward 12 Office',
       password: 'StrongPass@2026',
       confirmPassword: 'StrongPass@2026',
       faceVerification: {
@@ -191,6 +197,8 @@ async function runTests() {
     assert.notEqual(dbUser.passwordHash, validRegPayload.password);
     assert.notEqual(dbUser.personalCodeHash, regJson.personalCode);
     assert.equal(dbUser.cmfsCodeMasked, '******41');
+    assert.equal(dbUser.officeCode, 'OFF-12A');
+    assert.equal(dbUser.designation, 'Assistant Engineer');
     assert.equal(dbUser.workingBranch, 'Custom Ward 12 Office');
     assert.equal(dbUser.faceQualityStatus, 'PASSED');
 
@@ -231,6 +239,9 @@ async function runTests() {
     assert.equal(dashRes.status, 200);
     const dashJson = await dashRes.json();
     assert.equal(dashJson.voter.firstName, 'Surya');
+    assert.equal(dashJson.voter.officeCode, 'OFF-12A');
+    assert.equal(dashJson.voter.designation, 'Assistant Engineer');
+    assert.equal(dashJson.voter.officeLocation, 'Custom Ward 12 Office');
     assert.equal(dashJson.election.hasVoted, false);
     assert.ok(dashJson.election.options.length >= 2);
 
@@ -312,6 +323,9 @@ async function runTests() {
     const sheet = workbook.getWorksheet('Registered Accounts');
     assert.ok(sheet);
     const headers = sheet.getRow(4).values.slice(1);
+    assert.ok(headers.includes('Office Code'));
+    assert.ok(headers.includes('Designation'));
+    assert.ok(headers.includes('Office Location'));
     assert.ok(headers.includes('Face Verification'));
     assert.ok(headers.includes('Last Login'));
     assert.ok(headers.includes('Verification Photo'));
@@ -332,7 +346,9 @@ async function runTests() {
     const csvRes = await admin.request('GET', '/api/admin/users/export-csv');
     assert.equal(csvRes.status, 200);
     const csvText = await csvRes.text();
-    assert.ok(csvText.startsWith('ID,First Name,Last Name,Gmail,Phone Number,CMFS Code,Working Branch,Face Verification,Registration Date,Last Login,Status'));
+    assert.ok(csvText.startsWith('ID,First Name,Last Name,Gmail,Phone Number,CMFS Code,Office Code,Designation,Office Location,Face Verification,Registration Date,Last Login,Status'));
+    assert.ok(csvText.includes('OFF-12A'));
+    assert.ok(csvText.includes('Assistant Engineer'));
     assert.ok(csvText.includes('surya.kiran.demo@gmail.com'));
 
     const auditRes = await admin.request('GET', '/api/admin/audit-logs');
