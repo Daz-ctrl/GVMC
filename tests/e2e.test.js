@@ -161,6 +161,7 @@ async function runTests() {
     assert.ok(badRegJson.fieldErrors.faceVerification);
 
     // 4. Successful registration (free-form CMFS code and free-form working branch)
+    const sampleJpegBase64 = `data:image/jpeg;base64,${Buffer.alloc(300, 0xab).toString('base64')}`;
     const validRegPayload = {
       firstName: 'Surya',
       lastName: 'Kiran',
@@ -173,6 +174,7 @@ async function runTests() {
       faceVerification: {
         status: 'PASSED',
         consent: true,
+        imageBase64: sampleJpegBase64,
         metrics: { brightness: 142, sharpness: 75, centered: true, faceCoverage: 0.32 },
       },
     };

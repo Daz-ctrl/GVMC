@@ -9,6 +9,7 @@ const {
   verifyEmailDeliveryToken,
 } = require('../services/cryptoService');
 const { sendPersonalCodeEmail } = require('../services/emailService');
+const { isStorageConfigured, uploadFaceImage, deleteFaceImage } = require('../services/storageService');
 const { signSessionToken, setSessionCookie, clearSessionCookie } = require('../middleware/authMiddleware');
 const { getOrIssueCsrfToken } = require('../middleware/csrfMiddleware');
 const {
@@ -29,12 +30,22 @@ function getMetadata(req, res) {
 }
 
 async function register(req, res) {
+  let uploadedFacePath = null;
   try {
     const { isValid, fieldErrors, sanitized } = validateRegistrationInput(req.body || {});
     if (!isValid) {
       return res.status(400).json({
         error: 'Please correct the highlighted registration fields.',
         fieldErrors,
+      });
+    }
+
+    if (isStorageConfigured() && !sanitized.faceVerification?.imageBase64) {
+      return res.status(400).json({
+        error: 'Captured face verification image is required.',
+        fieldErrors: {
+          faceVerification: 'Please capture a photo that passes all 3 quality criteria before submitting.',
+        },
       });
     }
 
@@ -71,6 +82,10 @@ async function register(req, res) {
       });
     }
 
+    if (sanitized.faceVerification?.imageBase64) {
+      uploadedFacePath = await uploadFaceImage(sanitized.faceVerification.imageBase64);
+    }
+
     const personalCode = generatePersonalCode();
     const [passwordHash, personalCodeHash] = await Promise.all([
       hashSecret(sanitized.password),
@@ -89,6 +104,7 @@ async function register(req, res) {
         passwordHash,
         faceQualityStatus: 'PASSED',
         faceQualityMeta: sanitized.faceVerification.metrics,
+        faceImagePath: uploadedFacePath,
         personalCodeHash,
         registrationStatus: 'PENDING_VERIFICATION',
         role: 'VOTER',
@@ -117,6 +133,12 @@ async function register(req, res) {
       },
     });
   } catch (err) {
+    if (uploadedFacePath) {
+      await deleteFaceImage(uploadedFacePath);
+    }
+    if (err.statusCode === 400) {
+      return res.status(400).json({ error: err.message });
+    }
     if (err.code === 'P2002') {
       return res.status(409).json({
         error: 'An account with the provided email, phone number, or CMFS code already exists.',

@@ -5,6 +5,7 @@ const helmet = require('helmet');
 const env = require('./config/env');
 const prisma = require('./config/prisma');
 const { sanitizeDbError } = require('./config/dbEnv');
+const { isStorageConfigured } = require('./services/storageService');
 const { apiLimiter } = require('./middleware/rateLimitMiddleware');
 const { verifyCsrf } = require('./middleware/csrfMiddleware');
 const authRoutes = require('./routes/authRoutes');
@@ -23,7 +24,7 @@ function createApp() {
           defaultSrc: ["'self'"],
           scriptSrc: ["'self'"],
           styleSrc: ["'self'", "'unsafe-inline'"],
-          imgSrc: ["'self'", 'data:', 'blob:'],
+          imgSrc: ["'self'", 'data:', 'blob:', 'https://*.supabase.co'],
           mediaSrc: ["'self'", 'blob:'],
           connectSrc: ["'self'"],
           fontSrc: ["'self'"],
@@ -34,12 +35,13 @@ function createApp() {
     })
   );
 
-  app.use(express.json({ limit: '100kb' }));
+  app.use(express.json({ limit: '700kb' }));
   app.use(express.urlencoded({ extended: false, limit: '100kb' }));
   app.use(cookieParser());
 
   app.get('/api/health', async (req, res) => {
     const missingEnv = env.getMissingProdEnvVars();
+    const storageConfigured = isStorageConfigured();
     try {
       await prisma.$queryRaw`SELECT 1`;
       const adminCount = await prisma.admin.count();
@@ -48,6 +50,7 @@ function createApp() {
         database: 'connected',
         tablesReady: true,
         adminSeeded: adminCount > 0,
+        storageConfigured,
         missingEnv,
         service: 'gvmc-vote-portal-demo',
       });
@@ -58,6 +61,7 @@ function createApp() {
         status: 'error',
         database: safeErr.code === 'P2021' ? 'connected-not-migrated' : 'disconnected',
         tablesReady: false,
+        storageConfigured,
         dbErrorCode: safeErr.code,
         dbErrorMessage: safeErr.message,
         missingEnv,

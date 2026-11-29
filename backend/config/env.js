@@ -72,4 +72,9 @@ module.exports = {
     username: process.env.ADMIN_DEFAULT_USERNAME || 'gvmc_admin',
     password: process.env.ADMIN_DEFAULT_PASSWORD || 'Admin@Gvmc2026!',
   },
+  supabase: {
+    url: (process.env.SUPABASE_URL || '').trim(),
+    secretKey: (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim(),
+    bucket: (process.env.SUPABASE_STORAGE_BUCKET || 'face-verifications').trim(),
+  },
 };

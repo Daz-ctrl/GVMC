@@ -41,6 +41,7 @@ model User {
   passwordHash            String             @db.VarChar(255)
   faceQualityStatus       FaceQualityStatus  @default(NOT_SUBMITTED)
   faceQualityMeta         Json?
+  faceImagePath           String?            @db.VarChar(255)
   personalCodeHash        String             @db.VarChar(255)
   personalCodeEmailSentAt DateTime?
   registrationStatus      RegistrationStatus @default(PENDING_VERIFICATION)

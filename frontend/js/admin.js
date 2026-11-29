@@ -267,6 +267,10 @@ document.addEventListener('DOMContentLoaded', () => {
         ? `Brightness: ${meta.brightness}, Sharpness: ${meta.sharpness}, Centered: ${meta.centered ? 'Yes' : 'No'}`
         : 'No quality telemetry recorded';
 
+      const photoBlock = user.faceImageUrl
+        ? `<dt>Verification Photo</dt><dd><img src="${escapeHtml(user.faceImageUrl)}" alt="Verification photo" style="max-width:180px; border-radius:8px; border:1px solid var(--slate-200); margin-top:4px;" /></dd>`
+        : '';
+
       detailFields.innerHTML = `
         <dt>Account ID</dt><dd>#${user.id}</dd>
         <dt>Full Name</dt><dd>${escapeHtml(user.firstName)} ${escapeHtml(user.lastName)}</dd>
@@ -275,6 +279,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <dt>CMFS Code</dt><dd><code>${escapeHtml(user.cmfsCodeMasked)}</code></dd>
         <dt>Working Branch</dt><dd>${escapeHtml(user.workingBranch)}</dd>
         <dt>Face Verification</dt><dd>${faceBadge(user.faceQualityStatus)} <span class="field-hint">(${escapeHtml(metaSummary)})</span></dd>
+        ${photoBlock}
         <dt>Registration Date</dt><dd>${escapeHtml(formatDateTime(user.createdAt))}</dd>
         <dt>Last Login</dt><dd>${user.lastLoginAt ? escapeHtml(formatDateTime(user.lastLoginAt)) : 'Never logged in'}</dd>
         <dt>Mock Vote Cast</dt><dd>${user.hasCastMockVote ? 'Yes (Ballot choice hidden)' : 'Not yet'}</dd>

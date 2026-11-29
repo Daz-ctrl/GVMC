@@ -1,3 +1,5 @@
+const { parseImageDataUrl } = require('../services/storageService');
+
 const NAME_REGEX = /^[A-Za-z][A-Za-z\s'.-]{1,59}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,72}$/;
@@ -99,6 +101,9 @@ function validateRegistrationInput(body) {
     ) {
       fieldErrors.faceVerification =
         'Image quality metrics (lighting, sharpness, centering) did not meet minimum thresholds.';
+    } else if (faceVerification.imageBase64 !== undefined && !parseImageDataUrl(faceVerification.imageBase64)) {
+      fieldErrors.faceVerification =
+        'Captured verification image is invalid or exceeds the 450 KB compressed limit.';
     }
   }
 
@@ -116,6 +121,7 @@ function validateRegistrationInput(body) {
       faceVerification: faceVerification
         ? {
             status: 'PASSED',
+            imageBase64: typeof faceVerification.imageBase64 === 'string' ? faceVerification.imageBase64 : null,
             metrics: {
               brightness: Number(faceVerification.metrics?.brightness || 0),
               sharpness: Number(faceVerification.metrics?.sharpness || 0),

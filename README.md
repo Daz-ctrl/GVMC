@@ -123,26 +123,28 @@ Open `http://localhost:4000` in your browser.
 
 > **Note on Camera Access:** Browsers allow `navigator.mediaDevices.getUserMedia()` on `http://localhost` and `https://` origins.
 
-## Deploying to Vercel + Neon PostgreSQL
+## Deploying to Vercel + Supabase (PostgreSQL & Storage)
 
-This repository is preconfigured for zero-local-cache serverless deployment on **Vercel** backed by **Neon PostgreSQL**:
+This repository is preconfigured for zero-local-cache serverless deployment on **Vercel** backed by **Supabase PostgreSQL** and **Supabase Storage**:
 
-1. **Create a Neon Database:** In [Neon](https://neon.tech), create a project and copy:
-   - **Pooled connection string** (`-pooler...`) → set as `DATABASE_URL`
-   - **Direct (unpooled) connection string** → set as `DIRECT_URL` (used during `prisma migrate deploy`)
+1. **Get Supabase Credentials:** In your [Supabase](https://supabase.com) project:
+   - Click **Connect** → **ORMs / Transaction Pooler** (port `6543`, IPv4 compatible with Vercel) → copy the `postgresql://...` URI and replace `[YOUR-PASSWORD]` with your database password → set as `DATABASE_URL`
+   - *(Optional)* Copy the **Session Pooler** URI (port `5432`) → set as `DIRECT_URL` (auto-derived if omitted)
+   - Under **Project Settings → API Keys**, copy your **Project URL** (`SUPABASE_URL`) and **Secret key** (`SUPABASE_SECRET_KEY`, `sb_secret_...`)
 2. **Import into Vercel:** Connect your Git repository in Vercel. [vercel.json](vercel.json) automatically configures:
-   - Static frontend hosting from `frontend/`
+   - Static frontend hosting from `public/` (synced from `frontend/` during build)
    - Serverless Express backend via [api/index.js](api/index.js) for all `/api/*` routes
    - Build pipeline via [scripts/vercel-build.js](scripts/vercel-build.js) (`prisma generate` + `prisma migrate deploy` + initial seed)
 3. **Configure Vercel Environment Variables** (Settings → Environment Variables):
-   - `DATABASE_URL` (Neon pooled URL)
-   - `DIRECT_URL` (Neon direct URL)
+   - `DATABASE_URL` (Supabase Transaction Pooler URL with your DB password)
+   - `DIRECT_URL` (optional; Session Pooler port `5432`)
+   - `SUPABASE_URL` (`https://<project_ref>.supabase.co`)
+   - `SUPABASE_SECRET_KEY` (`sb_secret_...` — server-only!)
    - `JWT_SECRET` (random 32+ char secret)
-   - `CMFS_HMAC_SECRET` (optional; random 32+ char secret)
-   - `TOKEN_ENCRYPTION_KEY` (optional; random 32+ char secret)
+   - `CMFS_HMAC_SECRET` & `TOKEN_ENCRYPTION_KEY` (optional; derived from `JWT_SECRET` if omitted)
    - `ADMIN_DEFAULT_USERNAME` & `ADMIN_DEFAULT_PASSWORD`
    - `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` (optional, for real email delivery)
-4. **Deploy:** Push or redeploy. All user registrations, mock votes, sessions (stateless signed `HttpOnly` JWT cookies), CSRF tokens, and audit logs persist in Neon PostgreSQL with zero reliance on local cache.
+4. **Deploy:** Push or redeploy. All user registrations, mock votes, sessions (stateless signed `HttpOnly` JWT cookies), CSRF tokens, and audit logs persist in Supabase PostgreSQL, and compressed verification photos store privately in Supabase Storage (`face-verifications` bucket).
 
 ## Default Seeded Demo Accounts
 
@@ -156,7 +158,7 @@ This repository is preconfigured for zero-local-cache serverless deployment on *
 
 - **No Plaintext Secrets:** Passwords and 6-digit Personal Codes are hashed with `bcrypt`. CMFS demo codes use HMAC-SHA256 for uniqueness checks and masked display (`CMFS-****Z9`).
 - **One-Time Email Delivery:** Immediately after registration, the `"Send this to my email"` button uses a short-lived AES-256-GCM encrypted token and a database `personalCodeEmailSentAt` lock—never storing the plaintext personal code in PostgreSQL.
-- **Privacy-Conscious Camera Checks:** Brightness, sharpness (Laplacian variance), and face centering/visibility checks execute locally in the browser canvas. Raw photographs are never uploaded or saved to the database.
+- **Privacy-Conscious Camera Checks:** Brightness, sharpness (Laplacian variance), and face centering/visibility checks execute locally in the browser canvas. With user consent, a compressed JPEG preview is stored privately in Supabase Storage (`face-verifications` bucket), accessible only via short-lived signed URLs in audit-logged Admin Details and never exported in CSV/Excel files.
 - **Ballot Secrecy:** `MockVote` records `(userId, electionId, receiptCode)` to enforce one vote per account per election without storing the selected option on the user's vote record.
 - **Access Control & Hardening:** `HttpOnly` JWT cookies, double-submit CSRF tokens (`X-CSRF-Token`), `helmet` CSP headers, route-level `express-rate-limit`, and Prisma parameterized queries.
 - **Audit Logging:** Administrator sign-ins, account detail views, status updates, and Excel exports are logged in `AuditLog`.

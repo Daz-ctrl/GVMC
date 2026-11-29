@@ -37,7 +37,7 @@ module.exports = async (req, res) => {
     if (!process.env.DATABASE_URL) {
       return res.status(503).json({
         error:
-          'DATABASE_URL is not configured in Vercel Environment Variables. Add your Neon connection string and redeploy.',
+          'DATABASE_URL is not configured in Vercel Environment Variables. Add your Supabase PostgreSQL connection string and redeploy.',
       });
     }
 
@@ -50,12 +50,12 @@ module.exports = async (req, res) => {
       if (safeErr.code === 'P2021') {
         return res.status(503).json({
           error:
-            'Neon database connected, but schema tables are not migrated yet (P2021). Trigger a Redeploy in Vercel (without build cache) so Prisma migrations apply.',
+            'Supabase PostgreSQL connected, but schema tables are not migrated yet (P2021). Trigger a Redeploy in Vercel (without build cache) so Prisma migrations apply.',
         });
       }
 
       return res.status(503).json({
-        error: `Neon database error (${safeErr.code}): ${safeErr.message}`,
+        error: `Supabase database error (${safeErr.code}): ${safeErr.message}`,
       });
     }
   }

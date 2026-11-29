@@ -1,6 +1,7 @@
 const prisma = require('../config/prisma');
 const { verifySecret } = require('../services/cryptoService');
 const { buildRegistrationsWorkbook, buildRegistrationsCsv } = require('../services/excelService');
+const { createSignedFaceImageUrl } = require('../services/storageService');
 const { logAdminAction } = require('../services/auditService');
 const { signSessionToken, setSessionCookie, clearSessionCookie } = require('../middleware/authMiddleware');
 const { getOrIssueCsrfToken } = require('../middleware/csrfMiddleware');
@@ -290,6 +291,7 @@ async function getUserDetails(req, res) {
         workingBranch: true,
         faceQualityStatus: true,
         faceQualityMeta: true,
+        faceImagePath: true,
         registrationStatus: true,
         personalCodeEmailSentAt: true,
         role: true,
@@ -305,6 +307,10 @@ async function getUserDetails(req, res) {
     if (!user) {
       return res.status(404).json({ error: 'Registered account not found.' });
     }
+
+    const faceImageUrl = user.faceImagePath
+      ? await createSignedFaceImageUrl(user.faceImagePath, 120)
+      : null;
 
     await logAdminAction({
       adminId: req.admin.id,
@@ -325,6 +331,7 @@ async function getUserDetails(req, res) {
         workingBranch: user.workingBranch,
         faceQualityStatus: user.faceQualityStatus,
         faceQualityMeta: user.faceQualityMeta,
+        faceImageUrl,
         registrationStatus: user.registrationStatus,
         personalCodeEmailSentAt: user.personalCodeEmailSentAt,
         role: user.role,

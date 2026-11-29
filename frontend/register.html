@@ -82,7 +82,7 @@
           <h3 class="section-heading">2. Face Image-Quality Verification (Privacy-Conscious Demo)</h3>
           <div class="camera-panel">
             <p class="field-hint" style="margin-top:0;">
-              This check verifies basic image quality only (lighting, sharpness, and centering). It does <strong>not</strong> verify real-world or biometric identity, and raw photographs are processed locally in your browser without server retention.
+              This check verifies basic image quality only (lighting, sharpness, and centering). It does <strong>not</strong> verify real-world or biometric identity. Upon consent, a compressed preview is stored in private verification storage and is never included in CSV/Excel exports.
             </p>
 
             <div class="camera-stage" id="camera-stage">
@@ -121,7 +121,7 @@
             <label class="consent-row" for="faceConsent">
               <input type="checkbox" id="faceConsent" name="faceConsent" />
               <span>
-                I consent to performing a local, browser-only camera image-quality check for this educational demonstration.
+                I consent to checking image quality and securely storing my compressed verification photo in private educational demo storage.
               </span>
             </label>
             <div class="field-error" id="error-faceVerification"></div>

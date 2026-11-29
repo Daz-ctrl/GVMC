@@ -360,6 +360,17 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
+  function compressCanvasToJpegDataUrl(sourceCanvas, maxWidth = 480, quality = 0.68) {
+    const scale = sourceCanvas.width > maxWidth ? maxWidth / sourceCanvas.width : 1;
+    const targetW = Math.round(sourceCanvas.width * scale);
+    const targetH = Math.round(sourceCanvas.height * scale);
+    const out = document.createElement('canvas');
+    out.width = targetW;
+    out.height = targetH;
+    out.getContext('2d').drawImage(sourceCanvas, 0, 0, targetW, targetH);
+    return out.toDataURL('image/jpeg', quality);
+  }
+
   startCamBtn.addEventListener('click', startCamera);
 
   captureBtn.addEventListener('click', async () => {
@@ -404,17 +415,19 @@ document.addEventListener('DOMContentLoaded', () => {
     );
 
     if (analysis.passed) {
+      const compressedDataUrl = compressCanvasToJpegDataUrl(canvasEl);
       faceCheckResult = {
         status: 'PASSED',
         lightingPassed: analysis.lightingPassed,
         sharpnessPassed: analysis.sharpnessPassed,
         faceCenteredPassed: analysis.faceCenteredPassed,
+        imageBase64: compressedDataUrl,
         metrics: analysis.metrics,
       };
       setFieldError('faceVerification', '');
       showAlert(
         cameraFeedbackEl,
-        'All 3 image quality criteria passed. Your photo is ready for demo registration (not stored on server).',
+        'All 3 image quality criteria passed. Your compressed photo is ready for private verification storage.',
         'success'
       );
     } else {
@@ -524,6 +537,7 @@ document.addEventListener('DOMContentLoaded', () => {
           faceVerification: {
             status: 'PASSED',
             consent: true,
+            imageBase64: faceCheckResult.imageBase64,
             metrics: faceCheckResult.metrics,
           },
         }),

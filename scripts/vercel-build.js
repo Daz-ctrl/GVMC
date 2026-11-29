@@ -19,7 +19,7 @@ execSync('npx prisma generate --schema=backend/prisma/schema.prisma', {
 
 const { hasDatabaseUrl, migrationUrl } = configureDatabaseEnv();
 if (hasDatabaseUrl && migrationUrl) {
-  console.log('Database URL detected. Applying Prisma migrations to PostgreSQL (Neon)...');
+  console.log('Database URL detected. Applying Prisma migrations to Supabase PostgreSQL...');
   execSync('npx prisma migrate deploy --schema=backend/prisma/schema.prisma', {
     stdio: 'inherit',
     cwd: rootDir,
