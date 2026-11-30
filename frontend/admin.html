@@ -209,6 +209,22 @@
           <form id="add-candidate-form" style="background: var(--slate-50); border: 1px solid var(--slate-200); border-radius: var(--radius-md); padding: 1.15rem;" novalidate>
             <h3 style="margin: 0 0 0.85rem; font-size: 1rem; color: var(--navy-900);">Add New Candidate</h3>
             <div class="form-group">
+              <label for="candidatePosition">Position Category <span class="required-mark">*</span></label>
+              <select id="candidatePosition" required>
+                <option value="President">1. President</option>
+                <option value="Working President">2. Working President</option>
+                <option value="Vice President">3. Vice President</option>
+                <option value="General Secretary">4. General Secretary</option>
+                <option value="Joint Secretary">5. Joint Secretary</option>
+                <option value="Organising Secretary">6. Organising Secretary</option>
+                <option value="Treasurer">7. Treasurer</option>
+                <option value="Joint Treasurer">8. Joint Treasurer</option>
+                <option value="Legal &amp; Service Matters Secretary">9. Legal &amp; Service Matters Secretary</option>
+                <option value="Media &amp; Communication Secretary">10. Media &amp; Communication Secretary</option>
+                <option value="Executive Committee Members">11. Executive Committee Members</option>
+              </select>
+            </div>
+            <div class="form-group">
               <label for="candidateName">Candidate Name <span class="required-mark">*</span></label>
               <input type="text" id="candidateName" placeholder="e.g., Arjun Rao" maxlength="150" required />
             </div>

@@ -145,8 +145,9 @@
 
         <form id="cast-vote-form" style="margin-top: 1rem;" novalidate>
           <div class="form-group">
-            <label>Select One Candidate <span class="required-mark">*</span></label>
-            <div id="ballot-options-list" class="ballot-grid"></div>
+            <label>Select One Candidate Per Category <span class="required-mark">*</span></label>
+            <div class="field-hint" style="margin-bottom: 0.65rem;">Please vote in all active position categories below.</div>
+            <div id="ballot-options-list"></div>
           </div>
 
           <div class="form-group">
@@ -230,6 +231,24 @@
           <label>Applicant Name</label>
           <input type="text" id="appCandidateName" readonly style="background-color: var(--slate-100);" />
           <div class="field-hint">Candidate name will match your verified voter registration.</div>
+        </div>
+
+        <div class="form-group">
+          <label for="appPosition">Position Running For <span class="required-mark">*</span></label>
+          <select id="appPosition" required>
+            <option value="">-- Select Position --</option>
+            <option value="President">1. President</option>
+            <option value="Working President">2. Working President</option>
+            <option value="Vice President">3. Vice President</option>
+            <option value="General Secretary">4. General Secretary</option>
+            <option value="Joint Secretary">5. Joint Secretary</option>
+            <option value="Organising Secretary">6. Organising Secretary</option>
+            <option value="Treasurer">7. Treasurer</option>
+            <option value="Joint Treasurer">8. Joint Treasurer</option>
+            <option value="Legal &amp; Service Matters Secretary">9. Legal &amp; Service Matters Secretary</option>
+            <option value="Media &amp; Communication Secretary">10. Media &amp; Communication Secretary</option>
+            <option value="Executive Committee Members">11. Executive Committee Members</option>
+          </select>
         </div>
 
         <div class="form-group">

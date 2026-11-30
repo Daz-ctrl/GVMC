@@ -247,20 +247,35 @@ async function runTests() {
     assert.ok(dashJson.election.options[0].photoUrl);
 
     const electionId = dashJson.election.id;
-    const optionId = dashJson.election.options[0].id;
+    const optionIdsByPos = new Map();
+    for (const opt of dashJson.election.options) {
+      if (!optionIdsByPos.has(opt.position)) {
+        optionIdsByPos.set(opt.position, opt.id);
+      }
+    }
+    const allOptionIds = Array.from(optionIdsByPos.values());
+    assert.ok(allOptionIds.length >= 2);
+
+    // Partial vote (missing categories) fails
+    const partialVoteRes = await voter.request('POST', '/api/voter/vote', {
+      electionId,
+      optionIds: [allOptionIds[0]],
+      personalCode: regJson.personalCode,
+    });
+    assert.equal(partialVoteRes.status, 400);
 
     // Wrong personal code fails
     const badVoteRes = await voter.request('POST', '/api/voter/vote', {
       electionId,
-      optionId,
+      optionIds: allOptionIds,
       personalCode: '000000',
     });
     assert.equal(badVoteRes.status, 401);
 
-    // Correct personal code succeeds
+    // Correct personal code with all categories succeeds
     const voteRes = await voter.request('POST', '/api/voter/vote', {
       electionId,
-      optionId,
+      optionIds: allOptionIds,
       personalCode: regJson.personalCode,
     });
     assert.equal(voteRes.status, 201);
@@ -270,7 +285,7 @@ async function runTests() {
     // Duplicate vote in same election is blocked
     const dupVoteRes = await voter.request('POST', '/api/voter/vote', {
       electionId,
-      optionId,
+      optionIds: allOptionIds,
       personalCode: regJson.personalCode,
     });
     assert.equal(dupVoteRes.status, 409);
@@ -370,14 +385,22 @@ async function runTests() {
     const delCandRes = await admin.request('DELETE', `/api/admin/candidates/${addCandJson.candidate.id}`);
     assert.equal(delCandRes.status, 200);
 
-    // 11. Voter candidate nomination application
+    // 11. Voter candidate nomination application (invalid position fails, valid position succeeds)
+    const badCandAppRes = await voter.request('POST', '/api/voter/candidate-application', {
+      position: 'Invalid Position',
+      manifesto: 'I pledge improved stormwater drainage and 24/7 civic maintenance.',
+    });
+    assert.equal(badCandAppRes.status, 400);
+
     const candAppRes = await voter.request('POST', '/api/voter/candidate-application', {
+      position: 'Legal & Service Matters Secretary',
       manifesto: 'I pledge improved stormwater drainage, tree-lined walking tracks, and 24/7 civic maintenance.',
       partyOrAffiliation: 'Civic Progress Slate',
     });
     assert.equal(candAppRes.status, 201);
     const candAppJson = await candAppRes.json();
     assert.equal(candAppJson.application.status, 'PENDING');
+    assert.equal(candAppJson.application.position, 'Legal & Service Matters Secretary');
 
     // 12. Election Officer login (eo / eo1234) & candidate application review
     const eo = new CookieClient(baseUrl);
@@ -424,11 +447,22 @@ async function runTests() {
     const postJson = await postRes.json();
     assert.ok(postJson.post.id);
 
+    // Add comment on candidate post
+    const commentRes = await voter.request('POST', `/api/voter/candidate-posts/${postJson.post.id}/comments`, {
+      content: 'Great initiative! Looking forward to cleaner ward parks.',
+    });
+    assert.equal(commentRes.status, 201);
+    const commentJson = await commentRes.json();
+    assert.equal(commentJson.comment.content, 'Great initiative! Looking forward to cleaner ward parks.');
+
     const feedRes = await voter.request('GET', '/api/voter/candidate-posts');
     assert.equal(feedRes.status, 200);
     const feedJson = await feedRes.json();
     assert.ok(feedJson.posts.length >= 1);
     assert.equal(feedJson.posts[0].content, 'Our vision for clean water and green neighborhood parks is ready!');
+    assert.equal(feedJson.posts[0].candidate.position, 'Legal & Service Matters Secretary');
+    assert.equal(feedJson.posts[0].comments.length, 1);
+    assert.equal(feedJson.posts[0].comments[0].content, 'Great initiative! Looking forward to cleaner ward parks.');
 
     // 14. Admin ability to delete user
     const dispClient = new CookieClient(baseUrl);

@@ -14,5 +14,7 @@ router.post('/candidate-application', voterController.applyCandidate);
 router.post('/candidate-posts', sensitiveActionLimiter, voterController.createCandidatePost);
 router.get('/candidate-posts', voterController.listCandidatePosts);
 router.delete('/candidate-posts/:id', voterController.deleteCandidatePost);
+router.post('/candidate-posts/:id/comments', sensitiveActionLimiter, voterController.addCandidatePostComment);
+router.delete('/candidate-posts/:postId/comments/:commentId', voterController.deleteCandidatePostComment);
 
 module.exports = router;

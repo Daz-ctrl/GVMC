@@ -544,7 +544,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     ${u.designation ? ` &bull; ${escapeHtml(u.designation)}` : ''}
                   </div>
                   <div style="font-size:0.82rem; font-weight:600; color:var(--navy-800); margin-top:0.15rem;">
-                    Affiliation / Slate: ${escapeHtml(app.partyOrAffiliation || 'Independent')}
+                    Position: <span class="badge badge-info" style="font-size:0.74rem;">${escapeHtml(app.position || 'President')}</span>
+                    &bull; Affiliation: ${escapeHtml(app.partyOrAffiliation || 'Independent')}
                   </div>
                 </div>
               </div>
@@ -703,7 +704,10 @@ document.addEventListener('DOMContentLoaded', () => {
           <div style="display:flex; align-items:center; gap:0.85rem; min-width:0;">
             <img src="${escapeHtml(c.photoUrl)}" alt="${escapeHtml(c.name)}" class="candidate-avatar" />
             <div style="min-width:0;">
-              <div style="font-weight:700; color:var(--navy-900);">${escapeHtml(c.name)}</div>
+              <div style="display:flex; align-items:center; gap:0.45rem; flex-wrap:wrap;">
+                <span style="font-weight:700; color:var(--navy-900);">${escapeHtml(c.name)}</span>
+                <span class="badge badge-info" style="font-size:0.7rem;">${escapeHtml(c.position || 'President')}</span>
+              </div>
               <div style="font-size:0.82rem; color:var(--slate-600);">${escapeHtml(c.description)}</div>
               <div style="font-size:0.78rem; color:var(--green-700); font-weight:600; margin-top:0.2rem;">
                 Mock Votes: ${c.voteCount}
@@ -754,6 +758,7 @@ document.addEventListener('DOMContentLoaded', () => {
     e.preventDefault();
     showAlert(candidatesAlertEl, '');
 
+    const position = document.getElementById('candidatePosition').value;
     const name = document.getElementById('candidateName').value.trim();
     const description = document.getElementById('candidateRole').value.trim();
     const fileInput = document.getElementById('candidatePhotoFile');
@@ -776,6 +781,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const res = await apiRequest('/api/admin/candidates', {
         method: 'POST',
         body: JSON.stringify({
+          position,
           name,
           description: description || 'Mock Election Candidate',
           photoBase64: photoBase64 || undefined,

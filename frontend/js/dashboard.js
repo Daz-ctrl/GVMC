@@ -36,6 +36,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const candAppForm = document.getElementById('cand-app-form');
   const candAppAlert = document.getElementById('cand-app-alert');
   const appCandidateName = document.getElementById('appCandidateName');
+  const appPosition = document.getElementById('appPosition');
   const appParty = document.getElementById('appParty');
   const appManifesto = document.getElementById('appManifesto');
   const appPhotoFile = document.getElementById('appPhotoFile');
@@ -195,39 +196,81 @@ document.addEventListener('DOMContentLoaded', () => {
       feedMakePostBtn.classList.add('hidden');
     }
 
-    renderBallotOptions(election.options || []);
+    renderBallotOptions(election.options || [], election.positions || []);
     loadCandidatePosts();
   }
 
-  function renderBallotOptions(options) {
+  let activeBallotCategories = [];
+
+  function renderBallotOptions(options, positions) {
     if (!options || options.length === 0) {
+      activeBallotCategories = [];
       ballotOptionsList.innerHTML =
         '<p class="field-hint">No candidates have been added to this mock election yet.</p>';
       return;
     }
 
-    ballotOptionsList.innerHTML = options
-      .map(
-        (opt) => `
-      <label class="ballot-option" data-option-id="${opt.id}">
-        <input type="radio" name="ballotOption" value="${opt.id}" />
-        <img
-          src="${escapeHtml(opt.photoUrl || '/assets/candidate-1.svg')}"
-          alt="${escapeHtml(opt.label)}"
-          class="candidate-avatar"
-        />
-        <div>
-          <div style="font-weight: 700; color: var(--navy-900); font-size: 0.96rem;">${escapeHtml(opt.label)}</div>
-          <div style="font-size: 0.8rem; color: var(--slate-600); margin-top: 0.15rem;">${escapeHtml(opt.description)}</div>
-        </div>
-      </label>
-    `
-      )
+    const grouped = new Map();
+    for (const opt of options) {
+      const pos = opt.position || 'President';
+      if (!grouped.has(pos)) grouped.set(pos, []);
+      grouped.get(pos).push(opt);
+    }
+
+    const orderedCategories = [];
+    const seen = new Set();
+    for (const pos of positions || []) {
+      if (grouped.has(pos)) {
+        orderedCategories.push(pos);
+        seen.add(pos);
+      }
+    }
+    for (const pos of grouped.keys()) {
+      if (!seen.has(pos)) orderedCategories.push(pos);
+    }
+
+    activeBallotCategories = orderedCategories;
+
+    ballotOptionsList.innerHTML = orderedCategories
+      .map((category, idx) => {
+        const cands = grouped.get(category) || [];
+        return `
+          <div class="ballot-category-group" data-category-index="${idx}" data-category-name="${escapeHtml(category)}">
+            <h4 class="ballot-category-title">
+              <span>${escapeHtml(category)}</span>
+              <span class="badge badge-info" style="font-size: 0.7rem;">Select 1</span>
+            </h4>
+            <div class="ballot-grid">
+              ${cands
+                .map(
+                  (opt) => `
+                <label class="ballot-option" data-option-id="${opt.id}" data-category-index="${idx}">
+                  <input type="radio" name="ballotOption_${idx}" value="${opt.id}" />
+                  <img
+                    src="${escapeHtml(opt.photoUrl || '/assets/candidate-1.svg')}"
+                    alt="${escapeHtml(opt.label)}"
+                    class="candidate-avatar"
+                  />
+                  <div>
+                    <div style="font-weight: 700; color: var(--navy-900); font-size: 0.96rem;">${escapeHtml(opt.label)}</div>
+                    <div style="font-size: 0.8rem; color: var(--slate-600); margin-top: 0.15rem;">${escapeHtml(opt.description)}</div>
+                  </div>
+                </label>
+              `
+                )
+                .join('')}
+            </div>
+          </div>
+        `;
+      })
       .join('');
 
     ballotOptionsList.querySelectorAll('.ballot-option').forEach((card) => {
       card.addEventListener('click', () => {
-        ballotOptionsList.querySelectorAll('.ballot-option').forEach((c) => c.classList.remove('selected'));
+        const catIdx = card.getAttribute('data-category-index');
+        ballotOptionsList
+          .querySelectorAll(`.ballot-option[data-category-index="${catIdx}"]`)
+          .forEach((c) => c.classList.remove('selected'));
         card.classList.add('selected');
       });
     });
@@ -251,13 +294,27 @@ document.addEventListener('DOMContentLoaded', () => {
     e.preventDefault();
     showAlert(voteModalAlert, '');
 
-    const selected = castVoteForm.querySelector('input[name="ballotOption"]:checked');
-    const personalCode = document.getElementById('votePersonalCode').value.trim();
-
-    if (!selected) {
-      showAlert(voteModalAlert, 'Please select one mock ballot option.', 'error');
+    if (activeBallotCategories.length === 0) {
+      showAlert(voteModalAlert, 'No active ballot categories are available.', 'error');
       return;
     }
+
+    const optionIds = [];
+    for (let i = 0; i < activeBallotCategories.length; i += 1) {
+      const selected = castVoteForm.querySelector(`input[name="ballotOption_${i}"]:checked`);
+      if (!selected) {
+        showAlert(
+          voteModalAlert,
+          `Please select one candidate for "${activeBallotCategories[i]}". You must vote in all categories.`,
+          'error'
+        );
+        return;
+      }
+      optionIds.push(Number(selected.value));
+    }
+
+    const personalCode = document.getElementById('votePersonalCode').value.trim();
+
     if (!/^\d{6}$/.test(personalCode)) {
       showAlert(voteModalAlert, 'Please enter your valid 6-digit Personal Code.', 'error');
       return;
@@ -271,7 +328,7 @@ document.addEventListener('DOMContentLoaded', () => {
         method: 'POST',
         body: JSON.stringify({
           electionId: dashboardData.election.id,
-          optionId: Number(selected.value),
+          optionIds,
           personalCode,
         }),
       });
@@ -388,9 +445,14 @@ document.addEventListener('DOMContentLoaded', () => {
     e.preventDefault();
     showAlert(candAppAlert, '');
 
+    const position = appPosition.value.trim();
     const manifesto = appManifesto.value.trim();
     const partyOrAffiliation = appParty.value.trim();
 
+    if (!position) {
+      showAlert(candAppAlert, 'Please select which position you are applying to run for.', 'error');
+      return;
+    }
     if (!manifesto || manifesto.length < 10) {
       showAlert(candAppAlert, 'Please describe your civic promises and manifesto (at least 10 characters).', 'error');
       return;
@@ -408,6 +470,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const res = await apiRequest('/api/voter/candidate-application', {
         method: 'POST',
         body: JSON.stringify({
+          position,
           manifesto,
           partyOrAffiliation,
           photoBase64,
@@ -513,7 +576,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="tweet-body">
           <div class="tweet-header">
             <span class="tweet-author">${escapeHtml(p.candidate.name)}</span>
-            <span class="tweet-badge">&#x2713; Candidate</span>
+            <span class="tweet-badge">&#x2713; ${escapeHtml(p.candidate.position || 'Candidate')}</span>
             <span class="tweet-meta">&bull; ${escapeHtml(p.candidate.partyOrAffiliation || 'Independent')} &bull; ${escapeHtml(p.candidate.workingBranch)}</span>
             <span class="tweet-meta" style="margin-left: auto;">${formatRelativeTime(p.createdAt)}</span>
           </div>
@@ -528,6 +591,36 @@ document.addEventListener('DOMContentLoaded', () => {
               ? `<div class="tweet-footer"><button type="button" class="btn btn-danger-outline btn-sm delete-post-btn" data-id="${p.id}">Delete Post</button></div>`
               : ''
           }
+
+          <div class="tweet-comments">
+            ${
+              p.comments && p.comments.length > 0
+                ? p.comments
+                    .map(
+                      (c) => `
+                  <div class="tweet-comment-item">
+                    <div class="tweet-comment-meta">
+                      <strong style="color: var(--navy-900);">${escapeHtml(c.author.name)}</strong>
+                      ${c.author.isCandidate ? '<span class="tweet-badge" style="font-size: 0.65rem;">Candidate</span>' : ''}
+                      <span>&bull; ${formatRelativeTime(c.createdAt)}</span>
+                      ${
+                        c.isAuthor
+                          ? `<button type="button" class="btn btn-danger-outline btn-sm delete-comment-btn" data-post-id="${p.id}" data-comment-id="${c.id}" style="margin-left: auto; padding: 0.1rem 0.4rem; font-size: 0.7rem;">Delete</button>`
+                          : ''
+                      }
+                    </div>
+                    <div style="color: var(--slate-800); word-break: break-word;">${escapeHtml(c.content)}</div>
+                  </div>
+                `
+                    )
+                    .join('')
+                : '<div class="field-hint" style="font-size: 0.78rem;">No comments yet. Be the first to comment!</div>'
+            }
+            <form class="tweet-comment-form" data-post-id="${p.id}">
+              <input type="text" name="commentContent" placeholder="Write a comment..." maxlength="500" required />
+              <button type="submit" class="btn btn-outline btn-sm">Comment</button>
+            </form>
+          </div>
         </div>
       </div>
     `
@@ -544,6 +637,42 @@ document.addEventListener('DOMContentLoaded', () => {
           await loadCandidatePosts();
         } catch (err) {
           showAlert(dashboardAlert, err.message || 'Failed to delete post.', 'error');
+        }
+      });
+    });
+
+    candidatePostsList.querySelectorAll('.delete-comment-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const postId = btn.getAttribute('data-post-id');
+        const commentId = btn.getAttribute('data-comment-id');
+        try {
+          await apiRequest(`/api/voter/candidate-posts/${postId}/comments/${commentId}`, { method: 'DELETE' });
+          await loadCandidatePosts();
+        } catch (err) {
+          showAlert(postsAlert, err.message || 'Failed to delete comment.', 'error');
+        }
+      });
+    });
+
+    candidatePostsList.querySelectorAll('.tweet-comment-form').forEach((form) => {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const postId = form.getAttribute('data-post-id');
+        const input = form.querySelector('input[name="commentContent"]');
+        const submitBtn = form.querySelector('button[type="submit"]');
+        const content = input.value.trim();
+        if (!content) return;
+
+        submitBtn.disabled = true;
+        try {
+          await apiRequest(`/api/voter/candidate-posts/${postId}/comments`, {
+            method: 'POST',
+            body: JSON.stringify({ content }),
+          });
+          await loadCandidatePosts();
+        } catch (err) {
+          showAlert(postsAlert, err.message || 'Failed to post comment.', 'error');
+          submitBtn.disabled = false;
         }
       });
     });

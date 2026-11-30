@@ -59,21 +59,25 @@ async function seedDatabase() {
 
   const placeholderCandidates = [
     {
+      position: 'President',
       label: 'Kiran Kumar',
       description: 'Placeholder Candidate — Civic Infrastructure & Ward Services',
       photoUrl: '/assets/candidate-1.svg',
     },
     {
+      position: 'Working President',
       label: 'Priya Deshmukh',
       description: 'Placeholder Candidate — Public Parks & Sanitation',
       photoUrl: '/assets/candidate-2.svg',
     },
     {
+      position: 'General Secretary',
       label: 'Ramesh Naidu',
       description: 'Placeholder Candidate — Urban Mobility & Streetlighting',
       photoUrl: '/assets/candidate-3.svg',
     },
     {
+      position: 'Treasurer',
       label: 'Sneha Reddy',
       description: 'Placeholder Candidate — Digital Civic Services & Welfare',
       photoUrl: '/assets/candidate-4.svg',

@@ -11,6 +11,7 @@ const {
 const { logAdminAction } = require('../services/auditService');
 const { signSessionToken, setSessionCookie, clearSessionCookie } = require('../middleware/authMiddleware');
 const { getOrIssueCsrfToken } = require('../middleware/csrfMiddleware');
+const { CANDIDATE_POSITIONS, CANDIDATE_POSITIONS_SET } = require('../config/positions');
 
 const ALLOWED_SORT_FIELDS = new Set([
   'id',
@@ -602,6 +603,7 @@ async function listCandidates(req, res) {
         }
         return {
           id: opt.id,
+          position: opt.position || 'President',
           name: opt.label,
           description: opt.description,
           photoUrl: resolvedUrl,
@@ -616,6 +618,7 @@ async function listCandidates(req, res) {
         title: election.title,
         status: election.status,
       },
+      positions: CANDIDATE_POSITIONS,
       candidates,
     });
   } catch (err) {
@@ -628,6 +631,8 @@ async function addCandidate(req, res) {
   let uploadedPhotoPath = null;
   try {
     const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+    const rawPosition = typeof req.body?.position === 'string' ? req.body.position.trim() : 'President';
+    const position = CANDIDATE_POSITIONS_SET.has(rawPosition) ? rawPosition : 'President';
     const description =
       typeof req.body?.description === 'string' && req.body.description.trim()
         ? req.body.description.trim()
@@ -673,6 +678,7 @@ async function addCandidate(req, res) {
     const created = await prisma.mockElectionOption.create({
       data: {
         electionId: election.id,
+        position,
         label: name,
         description,
         photoUrl,
@@ -685,14 +691,15 @@ async function addCandidate(req, res) {
       action: 'ADMIN_ADD_CANDIDATE',
       targetType: 'MockElectionOption',
       targetId: created.id,
-      details: { name: created.label, electionId: election.id },
+      details: { name: created.label, position: created.position, electionId: election.id },
       req,
     });
 
     return res.status(201).json({
-      message: `Candidate "${created.label}" added to the mock ballot.`,
+      message: `Candidate "${created.label}" (${created.position}) added to the mock ballot.`,
       candidate: {
         id: created.id,
+        position: created.position,
         name: created.label,
         description: created.description,
         photoUrl: created.photoPath
@@ -794,6 +801,7 @@ async function listCandidateApplications(req, res) {
         return {
           id: app.id,
           status: app.status,
+          position: app.position || 'President',
           manifesto: app.manifesto,
           partyOrAffiliation: app.partyOrAffiliation || 'Independent',
           photoUrl: appPhoto || facePhoto || '/assets/candidate-1.svg',
@@ -868,6 +876,7 @@ async function approveCandidateApplication(req, res) {
           data: {
             electionId: election.id,
             candidateUserId: app.userId,
+            position: app.position || 'President',
             label: candidateName,
             description: candidateDesc,
             photoPath: app.photoPath || app.user.faceImagePath,
@@ -878,6 +887,7 @@ async function approveCandidateApplication(req, res) {
         await prisma.mockElectionOption.update({
           where: { id: existingOption.id },
           data: {
+            position: app.position || existingOption.position || 'President',
             label: candidateName,
             description: candidateDesc,
             photoPath: app.photoPath || app.user.faceImagePath || existingOption.photoPath,

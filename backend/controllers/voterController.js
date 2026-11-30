@@ -12,6 +12,7 @@ const {
   deleteFaceImage,
 } = require('../services/storageService');
 const { PERSONAL_CODE_REGEX } = require('../middleware/validationMiddleware');
+const { CANDIDATE_POSITIONS, CANDIDATE_POSITIONS_SET } = require('../config/positions');
 
 async function resolveOptionPhotoUrl(opt) {
   if (opt.photoPath) {
@@ -39,6 +40,7 @@ async function getDashboard(req, res) {
 
     const optionSelect = {
       id: true,
+      position: true,
       label: true,
       description: true,
       photoUrl: true,
@@ -95,6 +97,7 @@ async function getDashboard(req, res) {
       resolvedOptions = await Promise.all(
         election.options.map(async (opt) => ({
           id: opt.id,
+          position: opt.position || 'President',
           label: opt.label,
           description: opt.description,
           photoUrl: await resolveOptionPhotoUrl(opt),
@@ -128,6 +131,7 @@ async function getDashboard(req, res) {
         ? {
             id: userApp.id,
             status: userApp.status,
+            position: userApp.position || 'President',
             manifesto: userApp.manifesto,
             partyOrAffiliation: userApp.partyOrAffiliation || 'Independent',
             photoUrl: candidatePhoto,
@@ -137,6 +141,7 @@ async function getDashboard(req, res) {
           }
         : null,
       isCandidate: userApp?.status === 'APPROVED',
+      positions: CANDIDATE_POSITIONS,
       election: election
         ? {
             id: election.id,
@@ -145,6 +150,7 @@ async function getDashboard(req, res) {
             status: election.status,
             startDate: election.startDate,
             endDate: election.endDate,
+            positions: CANDIDATE_POSITIONS,
             options: resolvedOptions,
             hasVoted: Boolean(userVote),
             receiptCode: userVote ? userVote.receiptCode : null,
@@ -162,14 +168,19 @@ async function castMockVote(req, res) {
   try {
     const userId = req.user.id;
     const electionId = Number(req.body?.electionId);
-    const optionId = Number(req.body?.optionId);
+    const rawOptionIds = Array.isArray(req.body?.optionIds)
+      ? req.body.optionIds.map((v) => Number(v))
+      : req.body?.optionId !== undefined
+      ? [Number(req.body.optionId)]
+      : [];
+    const selectedIds = Array.from(new Set(rawOptionIds.filter((id) => Number.isInteger(id) && id > 0)));
     const personalCode = typeof req.body?.personalCode === 'string' ? req.body.personalCode.trim() : '';
 
     if (!Number.isInteger(electionId) || electionId <= 0) {
       return res.status(400).json({ error: 'Invalid mock election selected.' });
     }
-    if (!Number.isInteger(optionId) || optionId <= 0) {
-      return res.status(400).json({ error: 'Please select a mock ballot option before submitting.' });
+    if (selectedIds.length === 0) {
+      return res.status(400).json({ error: 'Please select a candidate for each active category before submitting.' });
     }
     if (!PERSONAL_CODE_REGEX.test(personalCode)) {
       return res.status(400).json({ error: 'Please enter a valid 6-digit Personal Code.' });
@@ -199,7 +210,7 @@ async function castMockVote(req, res) {
 
     const election = await prisma.mockElection.findUnique({
       where: { id: electionId },
-      include: { options: { select: { id: true } } },
+      include: { options: { select: { id: true, position: true } } },
     });
 
     if (!election || election.status !== 'ACTIVE') {
@@ -211,9 +222,28 @@ async function castMockVote(req, res) {
       return res.status(400).json({ error: 'This mock election is outside its scheduled voting window.' });
     }
 
-    const validOption = election.options.some((opt) => opt.id === optionId);
-    if (!validOption) {
-      return res.status(400).json({ error: 'Selected option does not belong to this mock election.' });
+    const optionById = new Map(election.options.map((opt) => [opt.id, opt]));
+    const activePositions = new Set(election.options.map((opt) => opt.position || 'President'));
+    const selectedByPosition = new Map();
+
+    for (const id of selectedIds) {
+      const opt = optionById.get(id);
+      if (!opt) {
+        return res.status(400).json({ error: 'One or more selected candidates do not belong to this mock election.' });
+      }
+      const pos = opt.position || 'President';
+      if (selectedByPosition.has(pos)) {
+        return res.status(400).json({ error: `Please select only one candidate for "${pos}".` });
+      }
+      selectedByPosition.set(pos, id);
+    }
+
+    for (const pos of activePositions) {
+      if (!selectedByPosition.has(pos)) {
+        return res.status(400).json({
+          error: `Please select a candidate for "${pos}". Voters must cast a vote in all active categories.`,
+        });
+      }
     }
 
     const receiptCode = generateReceiptCode();
@@ -231,7 +261,7 @@ async function castMockVote(req, res) {
         throw conflict;
       }
 
-      // Notice: MockVote intentionally omits optionId so individual selections cannot be linked to voters.
+      // Notice: MockVote intentionally omits optionIds so individual selections cannot be linked to voters.
       const createdVote = await tx.mockVote.create({
         data: {
           userId,
@@ -244,10 +274,14 @@ async function castMockVote(req, res) {
         },
       });
 
-      await tx.mockElectionOption.update({
-        where: { id: optionId },
-        data: { voteCount: { increment: 1 } },
-      });
+      await Promise.all(
+        selectedIds.map((id) =>
+          tx.mockElectionOption.update({
+            where: { id },
+            data: { voteCount: { increment: 1 } },
+          })
+        )
+      );
 
       return createdVote;
     });
@@ -326,10 +360,14 @@ async function regeneratePersonalCode(req, res) {
 async function applyCandidate(req, res) {
   try {
     const userId = req.user.id;
+    const position = typeof req.body?.position === 'string' ? req.body.position.trim() : '';
     const manifesto = typeof req.body?.manifesto === 'string' ? req.body.manifesto.trim() : '';
     const partyOrAffiliation = typeof req.body?.partyOrAffiliation === 'string' ? req.body.partyOrAffiliation.trim() : '';
     const photoBase64 = typeof req.body?.photoBase64 === 'string' ? req.body.photoBase64.trim() : '';
 
+    if (!position || !CANDIDATE_POSITIONS_SET.has(position)) {
+      return res.status(400).json({ error: 'Please select a valid position to run for.' });
+    }
     if (!manifesto || manifesto.length < 10) {
       return res.status(400).json({ error: 'Please provide a candidate manifesto or vision promises (at least 10 characters).' });
     }
@@ -369,6 +407,7 @@ async function applyCandidate(req, res) {
         where: { id: existing.id },
         data: {
           status: 'PENDING',
+          position,
           manifesto,
           partyOrAffiliation: partyOrAffiliation || 'Independent',
           photoPath: photoPath || existing.photoPath,
@@ -383,6 +422,7 @@ async function applyCandidate(req, res) {
         data: {
           userId,
           status: 'PENDING',
+          position,
           manifesto,
           partyOrAffiliation: partyOrAffiliation || 'Independent',
           photoPath,
@@ -392,10 +432,11 @@ async function applyCandidate(req, res) {
     }
 
     return res.status(201).json({
-      message: 'Candidate application submitted successfully and sent to Election Officer for review.',
+      message: `Candidate application for "${position}" submitted successfully and sent to Election Officer for review.`,
       application: {
         id: application.id,
         status: application.status,
+        position: application.position,
         manifesto: application.manifesto,
         partyOrAffiliation: application.partyOrAffiliation,
         createdAt: application.createdAt,
@@ -493,10 +534,30 @@ async function listCandidatePosts(req, res) {
             faceImagePath: true,
             candidateApplication: {
               select: {
+                position: true,
                 partyOrAffiliation: true,
                 photoPath: true,
                 photoUrl: true,
                 status: true,
+              },
+            },
+          },
+        },
+        comments: {
+          orderBy: { createdAt: 'asc' },
+          include: {
+            user: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                designation: true,
+                candidateApplication: {
+                  select: {
+                    status: true,
+                    position: true,
+                  },
+                },
               },
             },
           },
@@ -529,11 +590,23 @@ async function listCandidatePosts(req, res) {
           candidate: {
             id: p.user.id,
             name: `${p.user.firstName} ${p.user.lastName}`,
+            position: candApp?.position || 'Candidate',
             designation: p.user.designation || 'Candidate',
             workingBranch: p.user.workingBranch,
             partyOrAffiliation: candApp?.partyOrAffiliation || 'Independent',
             avatarUrl,
           },
+          comments: (p.comments || []).map((c) => ({
+            id: c.id,
+            content: c.content,
+            createdAt: c.createdAt,
+            author: {
+              id: c.user.id,
+              name: `${c.user.firstName} ${c.user.lastName}`,
+              isCandidate: c.user.candidateApplication?.status === 'APPROVED',
+            },
+            isAuthor: req.user ? req.user.id === c.userId : false,
+          })),
           isAuthor: req.user ? req.user.id === p.userId : false,
         };
       })
@@ -579,6 +652,92 @@ async function deleteCandidatePost(req, res) {
   }
 }
 
+async function addCandidatePostComment(req, res) {
+  try {
+    const postId = Number(req.params.id);
+    const content = typeof req.body?.content === 'string' ? req.body.content.trim() : '';
+
+    if (!Number.isInteger(postId) || postId <= 0) {
+      return res.status(400).json({ error: 'Invalid post ID.' });
+    }
+    if (!content || content.length < 1) {
+      return res.status(400).json({ error: 'Please enter a comment.' });
+    }
+    if (content.length > 500) {
+      return res.status(400).json({ error: 'Comment must not exceed 500 characters.' });
+    }
+
+    const post = await prisma.candidatePost.findUnique({ where: { id: postId } });
+    if (!post) {
+      return res.status(404).json({ error: 'Candidate post not found.' });
+    }
+
+    const comment = await prisma.candidatePostComment.create({
+      data: {
+        postId,
+        userId: req.user.id,
+        content,
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            candidateApplication: {
+              select: { status: true },
+            },
+          },
+        },
+      },
+    });
+
+    return res.status(201).json({
+      message: 'Comment posted.',
+      comment: {
+        id: comment.id,
+        content: comment.content,
+        createdAt: comment.createdAt,
+        author: {
+          id: comment.user.id,
+          name: `${comment.user.firstName} ${comment.user.lastName}`,
+          isCandidate: comment.user.candidateApplication?.status === 'APPROVED',
+        },
+        isAuthor: true,
+      },
+    });
+  } catch (err) {
+    console.error('Add post comment error:', err);
+    return res.status(500).json({ error: 'Unable to post comment.' });
+  }
+}
+
+async function deleteCandidatePostComment(req, res) {
+  try {
+    const postId = Number(req.params.postId);
+    const commentId = Number(req.params.commentId);
+    if (!Number.isInteger(postId) || postId <= 0 || !Number.isInteger(commentId) || commentId <= 0) {
+      return res.status(400).json({ error: 'Invalid comment ID.' });
+    }
+
+    const comment = await prisma.candidatePostComment.findUnique({
+      where: { id: commentId },
+    });
+    if (!comment || comment.postId !== postId) {
+      return res.status(404).json({ error: 'Comment not found.' });
+    }
+    if (comment.userId !== req.user.id) {
+      return res.status(403).json({ error: 'You are only permitted to delete your own comments.' });
+    }
+
+    await prisma.candidatePostComment.delete({ where: { id: commentId } });
+    return res.json({ message: 'Comment deleted.' });
+  } catch (err) {
+    console.error('Delete post comment error:', err);
+    return res.status(500).json({ error: 'Unable to delete comment.' });
+  }
+}
+
 module.exports = {
   getDashboard,
   castMockVote,
@@ -587,4 +746,6 @@ module.exports = {
   createCandidatePost,
   listCandidatePosts,
   deleteCandidatePost,
+  addCandidatePostComment,
+  deleteCandidatePostComment,
 };

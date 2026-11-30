@@ -58,8 +58,9 @@ model User {
   createdAt               DateTime               @default(now())
   updatedAt               DateTime               @updatedAt
   votes                   MockVote[]
-  candidateApplication   CandidateApplication?
-  candidatePosts         CandidatePost[]
+  candidateApplication    CandidateApplication?
+  candidatePosts          CandidatePost[]
+  candidatePostComments   CandidatePostComment[]
 
   @@index([workingBranch])
   @@index([registrationStatus])
@@ -85,6 +86,7 @@ model MockElectionOption {
   id              Int          @id @default(autoincrement())
   electionId      Int
   candidateUserId Int?
+  position        String       @default("President") @db.VarChar(80)
   label           String       @db.VarChar(150)
   description     String       @db.VarChar(300)
   photoUrl        String?      @db.VarChar(500)
@@ -94,6 +96,7 @@ model MockElectionOption {
 
   @@index([electionId])
   @@index([candidateUserId])
+  @@index([position])
 }
 
 model MockVote {
@@ -124,6 +127,7 @@ model CandidateApplication {
   id                 Int                        @id @default(autoincrement())
   userId             Int                        @unique
   status             CandidateApplicationStatus @default(PENDING)
+  position           String                     @default("President") @db.VarChar(80)
   manifesto          String                     @db.Text
   partyOrAffiliation String?                    @db.VarChar(120)
   photoUrl           String?                    @db.VarChar(500)
@@ -141,15 +145,30 @@ model CandidateApplication {
 }
 
 model CandidatePost {
-  id        Int      @id @default(autoincrement())
+  id        Int                    @id @default(autoincrement())
   userId    Int
-  content   String   @db.Text
-  photoUrl  String?  @db.VarChar(500)
-  photoPath String?  @db.VarChar(255)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content   String                 @db.Text
+  photoUrl  String?                @db.VarChar(500)
+  photoPath String?                @db.VarChar(255)
+  createdAt DateTime               @default(now())
+  updatedAt DateTime               @updatedAt
+  user      User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comments  CandidatePostComment[]
 
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model CandidatePostComment {
+  id        Int           @id @default(autoincrement())
+  postId    Int
+  userId    Int
+  content   String        @db.VarChar(500)
+  createdAt DateTime      @default(now())
+  post      CandidatePost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([postId])
   @@index([userId])
   @@index([createdAt])
 }
