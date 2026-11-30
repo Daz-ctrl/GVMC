@@ -370,6 +370,101 @@ async function runTests() {
     const delCandRes = await admin.request('DELETE', `/api/admin/candidates/${addCandJson.candidate.id}`);
     assert.equal(delCandRes.status, 200);
 
+    // 11. Voter candidate nomination application
+    const candAppRes = await voter.request('POST', '/api/voter/candidate-application', {
+      manifesto: 'I pledge improved stormwater drainage, tree-lined walking tracks, and 24/7 civic maintenance.',
+      partyOrAffiliation: 'Civic Progress Slate',
+    });
+    assert.equal(candAppRes.status, 201);
+    const candAppJson = await candAppRes.json();
+    assert.equal(candAppJson.application.status, 'PENDING');
+
+    // 12. Election Officer login (eo / eo1234) & candidate application review
+    const eo = new CookieClient(baseUrl);
+    await eo.ensureCsrf();
+    const eoLoginRes = await eo.request('POST', '/api/admin/login', {
+      username: 'eo',
+      password: 'eo1234',
+    });
+    assert.equal(eoLoginRes.status, 200);
+    const eoLoginJson = await eoLoginRes.json();
+    assert.equal(eoLoginJson.admin.role, 'ELECTION_OFFICER');
+
+    const eoAppsRes = await eo.request('GET', '/api/admin/candidate-applications?status=PENDING');
+    assert.equal(eoAppsRes.status, 200);
+    const eoAppsJson = await eoAppsRes.json();
+    assert.ok(eoAppsJson.applications.length >= 1);
+    const userApp = eoAppsJson.applications.find((a) => a.id === candAppJson.application.id);
+    assert.ok(userApp);
+
+    const approveRes = await eo.request('POST', `/api/admin/candidate-applications/${userApp.id}/approve`, {
+      notes: 'Approved nomination by Election Officer',
+    });
+    assert.equal(approveRes.status, 200);
+
+    // Voter dashboard reflects approved candidate status
+    const candDashRes = await voter.request('GET', '/api/voter/dashboard');
+    assert.equal(candDashRes.status, 200);
+    const candDashJson = await candDashRes.json();
+    assert.equal(candDashJson.isCandidate, true);
+    assert.equal(candDashJson.candidateApplication.status, 'APPROVED');
+
+    // 13. Candidate campaign posts with 6-digit Personal Code authentication
+    const badPostRes = await voter.request('POST', '/api/voter/candidate-posts', {
+      content: 'Our vision for clean water and green neighborhood parks is ready!',
+      personalCode: '000000',
+    });
+    assert.equal(badPostRes.status, 401);
+
+    const postRes = await voter.request('POST', '/api/voter/candidate-posts', {
+      content: 'Our vision for clean water and green neighborhood parks is ready!',
+      personalCode: regJson.personalCode,
+    });
+    assert.equal(postRes.status, 201);
+    const postJson = await postRes.json();
+    assert.ok(postJson.post.id);
+
+    const feedRes = await voter.request('GET', '/api/voter/candidate-posts');
+    assert.equal(feedRes.status, 200);
+    const feedJson = await feedRes.json();
+    assert.ok(feedJson.posts.length >= 1);
+    assert.equal(feedJson.posts[0].content, 'Our vision for clean water and green neighborhood parks is ready!');
+
+    // 14. Admin ability to delete user
+    const dispClient = new CookieClient(baseUrl);
+    const dispCsrf = await dispClient.ensureCsrf();
+    const disposableRegRes = await dispClient.rawRequest(
+      'POST',
+      '/api/auth/register',
+      {
+        firstName: 'Disposable',
+        lastName: 'Voter',
+        email: 'disposable.voter@gmail.com',
+        phoneNumber: '9000088888',
+        cmfsCode: 'CMFS-888888',
+        officeCode: 'OFF-DISP',
+        designation: 'Clerk',
+        officeLocation: 'Visakhapatnam Zone 1 - Main Office',
+        password: 'Password@2026',
+        confirmPassword: 'Password@2026',
+        faceVerification: {
+          status: 'PASSED',
+          consent: true,
+          imageBase64: sampleJpegBase64,
+          metrics: { brightness: 142, sharpness: 75, centered: true, faceCoverage: 0.32 },
+        },
+      },
+      { 'x-csrf-token': dispCsrf }
+    );
+    assert.equal(disposableRegRes.status, 201);
+    const dispJson = await disposableRegRes.json();
+
+    const deleteUserRes = await admin.request('DELETE', `/api/admin/users/${dispJson.user.id}`);
+    assert.equal(deleteUserRes.status, 200);
+
+    const checkDeletedRes = await admin.request('GET', `/api/admin/users/${dispJson.user.id}`);
+    assert.equal(checkDeletedRes.status, 404);
+
     const auditRes = await admin.request('GET', '/api/admin/audit-logs');
     assert.equal(auditRes.status, 200);
     const auditJson = await auditRes.json();
@@ -381,6 +476,8 @@ async function runTests() {
     assert.ok(actions.includes('ADMIN_EXPORT_CSV'));
     assert.ok(actions.includes('ADMIN_ADD_CANDIDATE'));
     assert.ok(actions.includes('ADMIN_REMOVE_CANDIDATE'));
+    assert.ok(actions.includes('EO_APPROVE_CANDIDATE'));
+    assert.ok(actions.includes('ADMIN_DELETE_USER'));
 
     console.log('ALL E2E TESTS PASSED SUCCESSFULLY!');
   } finally {

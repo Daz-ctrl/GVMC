@@ -33,7 +33,14 @@ document.addEventListener('DOMContentLoaded', () => {
   const detailAlert = document.getElementById('detail-alert');
   const detailStatusSelect = document.getElementById('detail-status-select');
   const saveStatusBtn = document.getElementById('save-status-btn');
+  const deleteUserDetailBtn = document.getElementById('delete-user-detail-btn');
   const closeDetailX = document.getElementById('close-detail-x');
+
+  // Candidate Nominations (EO) elements
+  const filterCandAppsStatus = document.getElementById('filter-cand-apps-status');
+  const candAppsList = document.getElementById('cand-apps-list');
+  const refreshCandAppsBtn = document.getElementById('refresh-cand-apps-btn');
+  const candAppsAlert = document.getElementById('cand-apps-alert');
 
   // Export modal
   const exportModal = document.getElementById('export-confirm-modal');
@@ -86,7 +93,10 @@ document.addEventListener('DOMContentLoaded', () => {
   function enterDashboard(admin) {
     loginView.classList.add('hidden');
     dashboardView.classList.remove('hidden');
-    adminUserPill.textContent = `${admin.fullName} (${admin.username})`;
+    adminUserPill.textContent =
+      admin.role === 'ELECTION_OFFICER'
+        ? `Election Officer (${admin.username})`
+        : `${admin.fullName} (${admin.username})`;
     adminUserPill.classList.remove('hidden');
     adminLogoutBtn.classList.remove('hidden');
     backToVoterLink.classList.add('hidden');
@@ -94,7 +104,13 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function loadAllAdminData() {
-    await Promise.all([loadStats(), loadUsers(), loadCandidates(), loadAuditLogs()]);
+    await Promise.all([
+      loadStats(),
+      loadUsers(),
+      loadCandidates(),
+      loadCandidateApplications(),
+      loadAuditLogs(),
+    ]);
   }
 
   async function loadStats() {
@@ -194,7 +210,10 @@ document.addEventListener('DOMContentLoaded', () => {
             <td>${escapeHtml(formatDateTime(u.createdAt))}</td>
             <td>${statusBadge(u.registrationStatus)}</td>
             <td>
-              <button type="button" class="btn btn-outline btn-sm view-user-btn" data-user-id="${u.id}">View</button>
+              <div style="display: flex; gap: 0.35rem; align-items: center;">
+                <button type="button" class="btn btn-outline btn-sm view-user-btn" data-user-id="${u.id}">View</button>
+                <button type="button" class="btn btn-danger-outline btn-sm delete-user-btn" data-user-id="${u.id}" data-user-name="${escapeHtml(u.firstName + ' ' + u.lastName)}">Delete</button>
+              </div>
             </td>
           </tr>
         `
@@ -257,11 +276,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  let currentDetailUserName = '';
+
   async function openUserDetail(userId) {
     state.selectedUserId = userId;
     showAlert(detailAlert, '');
     try {
       const { user } = await apiRequest(`/api/admin/users/${userId}`);
+      currentDetailUserName = `${user.firstName} ${user.lastName}`;
       detailStatusSelect.value = user.registrationStatus;
 
       const meta = user.faceQualityMeta || null;
@@ -398,11 +420,46 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  tableBody.addEventListener('click', (e) => {
-    const btn = e.target.closest('.view-user-btn');
-    if (btn) {
-      openUserDetail(Number(btn.getAttribute('data-user-id')));
+  async function deleteUser(userId, userName) {
+    if (!userId) return;
+    const displayName = userName || `#${userId}`;
+    if (
+      !window.confirm(
+        `Are you sure you want to permanently delete voter "${displayName}" (ID: #${userId})?\n\nThis will remove their account registration, face image, candidate status, and any cast mock votes.`
+      )
+    ) {
+      return;
     }
+
+    try {
+      const res = await apiRequest(`/api/admin/users/${userId}`, {
+        method: 'DELETE',
+      });
+      detailModal.classList.remove('open');
+      showAlert(adminDashAlert, res.message, 'success');
+      await loadAllAdminData();
+    } catch (err) {
+      showAlert(adminDashAlert, err.message || 'Failed to delete voter account.', 'error');
+    }
+  }
+
+  tableBody.addEventListener('click', (e) => {
+    const viewBtn = e.target.closest('.view-user-btn');
+    if (viewBtn) {
+      openUserDetail(Number(viewBtn.getAttribute('data-user-id')));
+      return;
+    }
+    const delBtn = e.target.closest('.delete-user-btn');
+    if (delBtn) {
+      deleteUser(
+        Number(delBtn.getAttribute('data-user-id')),
+        delBtn.getAttribute('data-user-name')
+      );
+    }
+  });
+
+  deleteUserDetailBtn.addEventListener('click', () => {
+    deleteUser(state.selectedUserId, currentDetailUserName);
   });
 
   closeDetailX.addEventListener('click', () => detailModal.classList.remove('open'));
@@ -424,6 +481,145 @@ document.addEventListener('DOMContentLoaded', () => {
       saveStatusBtn.disabled = false;
     }
   });
+
+  // Candidate Nominations (Election Officer Review)
+  async function loadCandidateApplications() {
+    try {
+      const status = filterCandAppsStatus.value;
+      const { applications } = await apiRequest(
+        `/api/admin/candidate-applications?status=${encodeURIComponent(status)}`
+      );
+      renderCandidateApplications(applications || []);
+    } catch (err) {
+      candAppsList.innerHTML = `<p class="field-hint" style="color:var(--red-700);">Failed to load candidate applications: ${escapeHtml(err.message)}</p>`;
+    }
+  }
+
+  function renderCandidateApplications(apps) {
+    if (!apps || apps.length === 0) {
+      candAppsList.innerHTML =
+        '<p class="field-hint" style="padding:1.25rem 0;">No candidate nominations match the selected filter.</p>';
+      return;
+    }
+
+    candAppsList.innerHTML = apps
+      .map((app) => {
+        const u = app.user;
+        const appStatusBadge =
+          app.status === 'APPROVED'
+            ? '<span class="badge badge-success">Approved Candidate</span>'
+            : app.status === 'REJECTED'
+            ? '<span class="badge badge-danger">Declined Nomination</span>'
+            : '<span class="badge badge-warning">Pending EO Review</span>';
+
+        const actionButtons =
+          app.status === 'PENDING'
+            ? `
+              <div style="display:flex; gap:0.5rem; margin-top:0.75rem;">
+                <button type="button" class="btn btn-accent btn-sm approve-app-btn" data-id="${app.id}" data-name="${escapeHtml(u.firstName + ' ' + u.lastName)}">
+                  Approve (Yes)
+                </button>
+                <button type="button" class="btn btn-danger-outline btn-sm reject-app-btn" data-id="${app.id}" data-name="${escapeHtml(u.firstName + ' ' + u.lastName)}">
+                  Decline (No)
+                </button>
+              </div>
+            `
+            : `<div style="font-size:0.8rem; color:var(--slate-500); margin-top:0.5rem;">
+                Reviewed: ${app.reviewedAt ? escapeHtml(formatDateTime(app.reviewedAt)) : '—'}
+                ${app.reviewNotes ? ` &bull; <em>"${escapeHtml(app.reviewNotes)}"</em>` : ''}
+              </div>`;
+
+        return `
+          <div class="eo-app-card" data-app-id="${app.id}">
+            <div class="eo-app-header">
+              <div style="display:flex; gap:0.85rem; align-items:center;">
+                <img src="${escapeHtml(app.photoUrl || '/assets/candidate-1.svg')}" alt="${escapeHtml(u.firstName + ' ' + u.lastName)}" class="candidate-avatar" style="width:52px; height:52px;" />
+                <div>
+                  <div style="font-weight:700; font-size:1.02rem; color:var(--navy-900);">
+                    ${escapeHtml(u.firstName)} ${escapeHtml(u.lastName)}
+                    <span style="font-size:0.85rem; font-weight:normal; color:var(--slate-600);">&bull; Voter #${u.id}</span>
+                  </div>
+                  <div style="font-size:0.82rem; color:var(--slate-600);">
+                    ${escapeHtml(u.email)} &bull; ${escapeHtml(u.phoneNumber)} &bull; ${escapeHtml(u.workingBranch)}
+                    ${u.designation ? ` &bull; ${escapeHtml(u.designation)}` : ''}
+                  </div>
+                  <div style="font-size:0.82rem; font-weight:600; color:var(--navy-800); margin-top:0.15rem;">
+                    Affiliation / Slate: ${escapeHtml(app.partyOrAffiliation || 'Independent')}
+                  </div>
+                </div>
+              </div>
+              <div>
+                ${appStatusBadge}
+              </div>
+            </div>
+
+            <div class="eo-app-manifesto">
+              <strong style="color:var(--navy-900); font-size:0.82rem; display:block; margin-bottom:0.3rem;">CAMPAIGN PROMISES &amp; MANIFESTO:</strong>
+              ${escapeHtml(app.manifesto)}
+            </div>
+
+            ${actionButtons}
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  candAppsList.addEventListener('click', async (e) => {
+    const approveBtn = e.target.closest('.approve-app-btn');
+    if (approveBtn) {
+      const id = approveBtn.getAttribute('data-id');
+      const name = approveBtn.getAttribute('data-name');
+      if (
+        !window.confirm(
+          `Approve candidate nomination for "${name}"?\n\nThey will be added to the mock ballot as an official candidate and granted campaign posting privileges.`
+        )
+      ) {
+        return;
+      }
+      approveBtn.disabled = true;
+      showAlert(candAppsAlert, '');
+      try {
+        const res = await apiRequest(`/api/admin/candidate-applications/${id}/approve`, {
+          method: 'POST',
+        });
+        showAlert(candAppsAlert, res.message, 'success');
+        await Promise.all([loadCandidateApplications(), loadCandidates(), loadAuditLogs()]);
+      } catch (err) {
+        showAlert(candAppsAlert, err.message || 'Failed to approve candidate nomination.', 'error');
+        approveBtn.disabled = false;
+      }
+      return;
+    }
+
+    const rejectBtn = e.target.closest('.reject-app-btn');
+    if (rejectBtn) {
+      const id = rejectBtn.getAttribute('data-id');
+      const name = rejectBtn.getAttribute('data-name');
+      if (
+        !window.confirm(
+          `Decline candidate nomination for "${name}"?\n\nThey will remain an active voter only.`
+        )
+      ) {
+        return;
+      }
+      rejectBtn.disabled = true;
+      showAlert(candAppsAlert, '');
+      try {
+        const res = await apiRequest(`/api/admin/candidate-applications/${id}/reject`, {
+          method: 'POST',
+        });
+        showAlert(candAppsAlert, res.message, 'success');
+        await Promise.all([loadCandidateApplications(), loadCandidates(), loadAuditLogs()]);
+      } catch (err) {
+        showAlert(candAppsAlert, err.message || 'Failed to decline candidate nomination.', 'error');
+        rejectBtn.disabled = false;
+      }
+    }
+  });
+
+  filterCandAppsStatus.addEventListener('change', loadCandidateApplications);
+  refreshCandAppsBtn.addEventListener('click', loadCandidateApplications);
 
   document.getElementById('refresh-table-btn').addEventListener('click', loadAllAdminData);
   document.getElementById('refresh-audit-btn').addEventListener('click', loadAuditLogs);

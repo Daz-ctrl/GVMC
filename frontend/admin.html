@@ -160,6 +160,33 @@
         </div>
       </section>
 
+      <!-- Candidate Nominations (Election Officer Review) -->
+      <section class="card" style="margin-bottom: 1.5rem;">
+        <div class="toolbar">
+          <div>
+            <h2 class="card-title" style="font-size: 1.2rem; display: flex; align-items: center; gap: 0.5rem;">
+              <span>Candidate Nominations</span>
+              <span class="badge badge-info" id="eo-nominations-badge" style="font-size: 0.72rem;">Election Officer Review</span>
+            </h2>
+            <p class="card-subtitle">Review voter applications to run as candidates. Approving adds the applicant directly to the mock ballot and unlocks their campaign posting privileges.</p>
+          </div>
+          <div style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">
+            <select id="filter-cand-apps-status" style="padding: 0.35rem 0.6rem; font-size: 0.85rem;">
+              <option value="ALL">All Nominations</option>
+              <option value="PENDING" selected>Pending Review</option>
+              <option value="APPROVED">Approved Candidates</option>
+              <option value="REJECTED">Declined Nominations</option>
+            </select>
+            <button type="button" id="refresh-cand-apps-btn" class="btn btn-outline btn-sm">Refresh</button>
+          </div>
+        </div>
+
+        <div id="cand-apps-alert" class="alert hidden" role="alert"></div>
+        <div id="cand-apps-list" style="margin-top: 1rem;">
+          <p class="field-hint">Loading candidate nominations...</p>
+        </div>
+      </section>
+
       <!-- Mock Ballot Candidates Management -->
       <section class="card" style="margin-bottom: 1.5rem;">
         <div class="toolbar">
@@ -242,6 +269,11 @@
           </select>
           <button type="button" id="save-status-btn" class="btn btn-primary btn-sm">Update Status</button>
         </div>
+      </div>
+
+      <div style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--slate-200); display: flex; justify-content: space-between; align-items: center;">
+        <span style="font-size: 0.82rem; color: var(--slate-500);">Irreversible administrative action:</span>
+        <button type="button" id="delete-user-detail-btn" class="btn btn-danger btn-sm">Delete Voter Account</button>
       </div>
     </div>
   </div>

@@ -23,6 +23,12 @@ enum RegistrationStatus {
   REJECTED
 }
 
+enum CandidateApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum ElectionStatus {
   UPCOMING
   ACTIVE
@@ -49,9 +55,11 @@ model User {
   registrationStatus      RegistrationStatus @default(PENDING_VERIFICATION)
   role                    UserRole           @default(VOTER)
   lastLoginAt             DateTime?
-  createdAt               DateTime           @default(now())
-  updatedAt               DateTime           @updatedAt
+  createdAt               DateTime               @default(now())
+  updatedAt               DateTime               @updatedAt
   votes                   MockVote[]
+  candidateApplication   CandidateApplication?
+  candidatePosts         CandidatePost[]
 
   @@index([workingBranch])
   @@index([registrationStatus])
@@ -74,16 +82,18 @@ model MockElection {
 }
 
 model MockElectionOption {
-  id          Int          @id @default(autoincrement())
-  electionId  Int
-  label       String       @db.VarChar(150)
-  description String       @db.VarChar(300)
-  photoUrl    String?      @db.VarChar(500)
-  photoPath   String?      @db.VarChar(255)
-  voteCount   Int          @default(0)
-  election    MockElection @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  id              Int          @id @default(autoincrement())
+  electionId      Int
+  candidateUserId Int?
+  label           String       @db.VarChar(150)
+  description     String       @db.VarChar(300)
+  photoUrl        String?      @db.VarChar(500)
+  photoPath       String?      @db.VarChar(255)
+  voteCount       Int          @default(0)
+  election        MockElection @relation(fields: [electionId], references: [id], onDelete: Cascade)
 
   @@index([electionId])
+  @@index([candidateUserId])
 }
 
 model MockVote {
@@ -100,13 +110,48 @@ model MockVote {
 }
 
 model Admin {
-  id           Int        @id @default(autoincrement())
-  username     String     @unique @db.VarChar(80)
-  fullName     String     @db.VarChar(120)
-  passwordHash String     @db.VarChar(255)
-  role         String     @default("ADMIN") @db.VarChar(30)
-  createdAt    DateTime   @default(now())
-  auditLogs    AuditLog[]
+  id                   Int                    @id @default(autoincrement())
+  username             String                 @unique @db.VarChar(80)
+  fullName             String                 @db.VarChar(120)
+  passwordHash         String                 @db.VarChar(255)
+  role                 String                 @default("ADMIN") @db.VarChar(30)
+  createdAt            DateTime               @default(now())
+  auditLogs            AuditLog[]
+  reviewedApplications CandidateApplication[]
+}
+
+model CandidateApplication {
+  id                 Int                        @id @default(autoincrement())
+  userId             Int                        @unique
+  status             CandidateApplicationStatus @default(PENDING)
+  manifesto          String                     @db.Text
+  partyOrAffiliation String?                    @db.VarChar(120)
+  photoUrl           String?                    @db.VarChar(500)
+  photoPath          String?                    @db.VarChar(255)
+  reviewedByAdminId  Int?
+  reviewNotes        String?                    @db.VarChar(255)
+  reviewedAt         DateTime?
+  createdAt          DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
+  user               User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviewedByAdmin    Admin?                     @relation(fields: [reviewedByAdminId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([userId])
+}
+
+model CandidatePost {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  content   String   @db.Text
+  photoUrl  String?  @db.VarChar(500)
+  photoPath String?  @db.VarChar(255)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
 }
 
 model AuditLog {

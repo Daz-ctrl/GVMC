@@ -37,8 +37,11 @@
             <h2 id="welcome-heading" class="card-title">Welcome, Voter</h2>
             <p class="card-subtitle" id="voter-branch-meta">Loading your educational demo profile...</p>
           </div>
-          <div style="display: flex; gap: 0.65rem; flex-wrap: wrap;">
-            <button type="button" id="open-vote-modal-btn" class="btn btn-accent">Cast Mock Vote</button>
+          <div style="display: flex; gap: 0.65rem; flex-wrap: wrap; align-items: center;">
+            <span id="candidate-status-pill" class="badge badge-info hidden"></span>
+            <button type="button" id="apply-candidate-btn" class="btn btn-outline btn-sm">Apply to be a Candidate</button>
+            <button type="button" id="make-post-btn" class="btn btn-accent btn-sm hidden">Make Campaign Post</button>
+            <button type="button" id="open-vote-modal-btn" class="btn btn-primary">Cast Mock Vote</button>
           </div>
         </div>
       </section>
@@ -106,6 +109,28 @@
           </dl>
         </section>
       </div>
+
+      <!-- Candidate Civic Stream & Pledges (Twitter-style In-App Feed) -->
+      <section class="card" style="margin-top: 1.5rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
+          <div>
+            <h3 class="card-title" style="font-size: 1.15rem; display: flex; align-items: center; gap: 0.5rem;">
+              <span>Candidate Civic Stream</span>
+              <span class="badge badge-info" style="font-size: 0.72rem;">Live Candidate Pledges</span>
+            </h3>
+            <p class="card-subtitle">Public campaign promises and announcements posted directly by verified candidates with 6-digit personal code authentication.</p>
+          </div>
+          <div style="display: flex; gap: 0.5rem;">
+            <button type="button" id="refresh-posts-btn" class="btn btn-outline btn-sm">Refresh Feed</button>
+            <button type="button" id="feed-make-post-btn" class="btn btn-accent btn-sm hidden">Post a Promise</button>
+          </div>
+        </div>
+
+        <div id="posts-alert" class="alert hidden" role="alert" style="margin-bottom: 1rem;"></div>
+        <div id="candidate-posts-list" class="candidate-stream">
+          <p class="field-hint" style="text-align: center; padding: 2rem;">Loading candidate stream...</p>
+        </div>
+      </section>
     </div>
   </main>
 
@@ -182,6 +207,90 @@
         <div style="display: flex; gap: 0.65rem; justify-content: flex-end; margin-top: 1rem;">
           <button type="button" id="close-regen-btn" class="btn btn-outline">Close</button>
           <button type="submit" id="submit-regen-btn" class="btn btn-primary">Regenerate &amp; Email</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Apply to be a Candidate Modal -->
+  <div id="candidate-app-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="cand-app-modal-title">
+    <div class="modal-dialog modal-lg">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem;">
+        <div>
+          <h2 id="cand-app-modal-title" class="card-title">Apply to Run as Candidate</h2>
+          <p class="card-subtitle">Nominate yourself for the mock civic ballot. Your application will be sent to the Election Officer for review and approval.</p>
+        </div>
+        <button type="button" id="close-cand-app-x" class="btn btn-outline btn-sm">&times;</button>
+      </div>
+
+      <div id="cand-app-alert" class="alert hidden" style="margin-top: 0.85rem;"></div>
+
+      <form id="cand-app-form" style="margin-top: 1rem;" novalidate>
+        <div class="form-group">
+          <label>Applicant Name</label>
+          <input type="text" id="appCandidateName" readonly style="background-color: var(--slate-100);" />
+          <div class="field-hint">Candidate name will match your verified voter registration.</div>
+        </div>
+
+        <div class="form-group">
+          <label for="appParty">Party / Slate / Affiliation (Optional)</label>
+          <input type="text" id="appParty" placeholder="e.g., Independent / Ward Civic Representative" maxlength="120" />
+        </div>
+
+        <div class="form-group">
+          <label for="appManifesto">Campaign Promises &amp; Manifesto <span class="required-mark">*</span></label>
+          <textarea id="appManifesto" rows="4" placeholder="Detail your civic promises, goals, and key priorities for the citizens..." required maxlength="2000" style="resize: vertical;"></textarea>
+          <div class="field-hint">Provide at least 10 characters explaining your vision and key civic priorities.</div>
+        </div>
+
+        <div class="form-group">
+          <label for="appPhotoFile">Candidate Campaign Photo (Optional)</label>
+          <input type="file" id="appPhotoFile" accept="image/jpeg,image/png,image/webp" />
+          <div class="field-hint">Upload a campaign portrait (compressed under 450 KB), or leave empty to use your face verification photo.</div>
+        </div>
+
+        <div style="display: flex; gap: 0.65rem; justify-content: flex-end; margin-top: 1.25rem;">
+          <button type="button" id="cancel-cand-app-btn" class="btn btn-outline">Cancel</button>
+          <button type="submit" id="submit-cand-app-btn" class="btn btn-primary">Submit Nomination to Election Officer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Make Campaign Post Modal (Twitter-style In-App Post) -->
+  <div id="candidate-post-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="post-modal-title">
+    <div class="modal-dialog">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem;">
+        <div>
+          <h2 id="post-modal-title" class="card-title">Make Campaign Post</h2>
+          <p class="card-subtitle">Publish a civic promise or campaign update to the public Candidate Stream.</p>
+        </div>
+        <button type="button" id="close-post-x" class="btn btn-outline btn-sm">&times;</button>
+      </div>
+
+      <div id="post-modal-alert" class="alert hidden" style="margin-top: 0.85rem;"></div>
+
+      <form id="candidate-post-form" style="margin-top: 1rem;" novalidate>
+        <div class="form-group">
+          <label for="postContent">What is your civic promise or announcement? <span class="required-mark">*</span></label>
+          <textarea id="postContent" rows="4" placeholder="Share your commitments, e.g.: 'I pledge 24/7 clean water maintenance and modern shaded pedestrian walkways in our ward...'" required maxlength="1000" style="resize: vertical;"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="postPhotoFile">Attach Photo (Optional)</label>
+          <input type="file" id="postPhotoFile" accept="image/jpeg,image/png,image/webp" />
+          <div class="field-hint">Optional image attachment to accompany your post.</div>
+        </div>
+
+        <div class="form-group">
+          <label for="postPersonalCode">6-Digit Personal Code <span class="required-mark">*</span></label>
+          <input type="password" id="postPersonalCode" maxlength="6" inputmode="numeric" placeholder="Enter 6-digit Personal Code" required />
+          <div class="field-hint">Security check: You must verify your identity with your 6-digit Personal Code to publish.</div>
+        </div>
+
+        <div style="display: flex; gap: 0.65rem; justify-content: flex-end; margin-top: 1.25rem;">
+          <button type="button" id="cancel-post-btn" class="btn btn-outline">Cancel</button>
+          <button type="submit" id="submit-post-btn" class="btn btn-accent">Publish Post</button>
         </div>
       </form>
     </div>

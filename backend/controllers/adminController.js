@@ -161,6 +161,8 @@ async function getDashboardStats(req, res) {
       faceGroup,
       branchGroup,
       activeElection,
+      totalCandidateApps,
+      pendingCandidateApps,
     ] = await Promise.all([
       prisma.user.count(),
       prisma.mockVote.count(),
@@ -185,6 +187,8 @@ async function getDashboardStats(req, res) {
           _count: { select: { votes: true } },
         },
       }),
+      prisma.candidateApplication.count(),
+      prisma.candidateApplication.count({ where: { status: 'PENDING' } }),
     ]);
 
     const faceQualityBreakdown = {
@@ -210,6 +214,10 @@ async function getDashboardStats(req, res) {
         totalRejected,
         faceQualityBreakdown,
         branchDistribution,
+        candidateApplications: {
+          total: totalCandidateApps,
+          pending: pendingCandidateApps,
+        },
         activeElection: activeElection
           ? {
               id: activeElection.id,
@@ -741,6 +749,293 @@ async function removeCandidate(req, res) {
   }
 }
 
+async function listCandidateApplications(req, res) {
+  try {
+    const status = typeof req.query?.status === 'string' ? req.query.status.trim() : '';
+    const where = {};
+    if (status && status !== 'ALL' && ['PENDING', 'APPROVED', 'REJECTED'].includes(status)) {
+      where.status = status;
+    }
+
+    const applications = await prisma.candidateApplication.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      include: {
+        user: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            phoneNumber: true,
+            cmfsCodeMasked: true,
+            officeCode: true,
+            designation: true,
+            workingBranch: true,
+            faceImagePath: true,
+            faceQualityStatus: true,
+            registrationStatus: true,
+          },
+        },
+      },
+    });
+
+    const resolved = await Promise.all(
+      applications.map(async (app) => {
+        let appPhoto = app.photoUrl;
+        if (app.photoPath) {
+          appPhoto = await createSignedFaceImageUrl(app.photoPath, 600);
+        }
+        let facePhoto = null;
+        if (app.user.faceImagePath) {
+          facePhoto = await createSignedFaceImageUrl(app.user.faceImagePath, 600);
+        }
+
+        return {
+          id: app.id,
+          status: app.status,
+          manifesto: app.manifesto,
+          partyOrAffiliation: app.partyOrAffiliation || 'Independent',
+          photoUrl: appPhoto || facePhoto || '/assets/candidate-1.svg',
+          reviewNotes: app.reviewNotes,
+          reviewedAt: app.reviewedAt,
+          createdAt: app.createdAt,
+          user: {
+            ...app.user,
+            faceImageUrl: facePhoto,
+          },
+        };
+      })
+    );
+
+    return res.json({ applications: resolved });
+  } catch (err) {
+    console.error('List candidate applications error:', err);
+    return res.status(500).json({ error: 'Failed to retrieve candidate applications.' });
+  }
+}
+
+async function approveCandidateApplication(req, res) {
+  try {
+    const applicationId = Number.parseInt(req.params.id, 10);
+    if (!Number.isInteger(applicationId) || applicationId <= 0) {
+      return res.status(400).json({ error: 'Invalid application ID.' });
+    }
+
+    const app = await prisma.candidateApplication.findUnique({
+      where: { id: applicationId },
+      include: { user: true },
+    });
+    if (!app) {
+      return res.status(404).json({ error: 'Candidate application not found.' });
+    }
+
+    const updated = await prisma.candidateApplication.update({
+      where: { id: applicationId },
+      data: {
+        status: 'APPROVED',
+        reviewedByAdminId: req.admin.id,
+        reviewedAt: new Date(),
+        reviewNotes: req.body?.notes || 'Approved by Election Officer',
+      },
+    });
+
+    let election = await prisma.mockElection.findFirst({
+      where: { status: 'ACTIVE' },
+      orderBy: { startDate: 'desc' },
+    });
+    if (!election) {
+      election = await prisma.mockElection.findFirst({
+        orderBy: { createdAt: 'desc' },
+      });
+    }
+
+    if (election) {
+      const existingOption = await prisma.mockElectionOption.findFirst({
+        where: {
+          electionId: election.id,
+          candidateUserId: app.userId,
+        },
+      });
+
+      const candidateName = `${app.user.firstName} ${app.user.lastName}`;
+      const candidateDesc = app.partyOrAffiliation
+        ? `${app.partyOrAffiliation} — ${app.manifesto.slice(0, 150)}`
+        : app.manifesto.slice(0, 200);
+
+      if (!existingOption) {
+        await prisma.mockElectionOption.create({
+          data: {
+            electionId: election.id,
+            candidateUserId: app.userId,
+            label: candidateName,
+            description: candidateDesc,
+            photoPath: app.photoPath || app.user.faceImagePath,
+            photoUrl: app.photoUrl || '/assets/candidate-1.svg',
+          },
+        });
+      } else {
+        await prisma.mockElectionOption.update({
+          where: { id: existingOption.id },
+          data: {
+            label: candidateName,
+            description: candidateDesc,
+            photoPath: app.photoPath || app.user.faceImagePath || existingOption.photoPath,
+            photoUrl: app.photoUrl || existingOption.photoUrl,
+          },
+        });
+      }
+    }
+
+    await logAdminAction({
+      adminId: req.admin.id,
+      action: 'EO_APPROVE_CANDIDATE',
+      targetType: 'CandidateApplication',
+      targetId: applicationId,
+      details: {
+        applicantName: `${app.user.firstName} ${app.user.lastName}`,
+        userId: app.userId,
+      },
+      req,
+    });
+
+    return res.json({
+      message: `Candidate application for ${app.user.firstName} ${app.user.lastName} has been approved. They can now campaign and receive votes on the mock ballot.`,
+      application: updated,
+    });
+  } catch (err) {
+    console.error('Approve candidate application error:', err);
+    return res.status(500).json({ error: 'Failed to approve candidate application.' });
+  }
+}
+
+async function rejectCandidateApplication(req, res) {
+  try {
+    const applicationId = Number.parseInt(req.params.id, 10);
+    if (!Number.isInteger(applicationId) || applicationId <= 0) {
+      return res.status(400).json({ error: 'Invalid application ID.' });
+    }
+
+    const app = await prisma.candidateApplication.findUnique({
+      where: { id: applicationId },
+      include: { user: true },
+    });
+    if (!app) {
+      return res.status(404).json({ error: 'Candidate application not found.' });
+    }
+
+    const updated = await prisma.candidateApplication.update({
+      where: { id: applicationId },
+      data: {
+        status: 'REJECTED',
+        reviewedByAdminId: req.admin.id,
+        reviewedAt: new Date(),
+        reviewNotes: req.body?.notes || 'Declined by Election Officer',
+      },
+    });
+
+    const existingOption = await prisma.mockElectionOption.findFirst({
+      where: { candidateUserId: app.userId },
+    });
+    if (existingOption && existingOption.voteCount === 0) {
+      await prisma.mockElectionOption.delete({
+        where: { id: existingOption.id },
+      });
+    }
+
+    await logAdminAction({
+      adminId: req.admin.id,
+      action: 'EO_REJECT_CANDIDATE',
+      targetType: 'CandidateApplication',
+      targetId: applicationId,
+      details: {
+        applicantName: `${app.user.firstName} ${app.user.lastName}`,
+        userId: app.userId,
+      },
+      req,
+    });
+
+    return res.json({
+      message: `Candidate application for ${app.user.firstName} ${app.user.lastName} has been declined. Account remains an active voter only.`,
+      application: updated,
+    });
+  } catch (err) {
+    console.error('Reject candidate application error:', err);
+    return res.status(500).json({ error: 'Failed to reject candidate application.' });
+  }
+}
+
+async function deleteUser(req, res) {
+  try {
+    const userId = Number.parseInt(req.params.id, 10);
+    if (!Number.isInteger(userId) || userId <= 0) {
+      return res.status(400).json({ error: 'Invalid user ID.' });
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        candidateApplication: true,
+        candidatePosts: true,
+      },
+    });
+
+    if (!user) {
+      return res.status(404).json({ error: 'Voter account not found.' });
+    }
+
+    if (user.faceImagePath) {
+      await deleteFaceImage(user.faceImagePath);
+    }
+    if (user.candidateApplication?.photoPath) {
+      await deleteFaceImage(user.candidateApplication.photoPath);
+    }
+    for (const post of user.candidatePosts || []) {
+      if (post.photoPath) {
+        await deleteFaceImage(post.photoPath);
+      }
+    }
+
+    const options = await prisma.mockElectionOption.findMany({
+      where: { candidateUserId: userId },
+    });
+    for (const opt of options) {
+      if (opt.voteCount === 0) {
+        await prisma.mockElectionOption.delete({ where: { id: opt.id } });
+      } else {
+        await prisma.mockElectionOption.update({
+          where: { id: opt.id },
+          data: { candidateUserId: null },
+        });
+      }
+    }
+
+    await prisma.user.delete({
+      where: { id: userId },
+    });
+
+    await logAdminAction({
+      adminId: req.admin.id,
+      action: 'ADMIN_DELETE_USER',
+      targetType: 'User',
+      targetId: userId,
+      details: {
+        email: user.email,
+        name: `${user.firstName} ${user.lastName}`,
+        phoneNumber: user.phoneNumber,
+      },
+      req,
+    });
+
+    return res.json({
+      message: `Voter account for "${user.firstName} ${user.lastName}" (ID: ${userId}) has been deleted successfully.`,
+    });
+  } catch (err) {
+    console.error('Delete user error:', err);
+    return res.status(500).json({ error: 'Failed to delete voter account.' });
+  }
+}
+
 module.exports = {
   adminLogin,
   adminLogout,
@@ -755,4 +1050,8 @@ module.exports = {
   listCandidates,
   addCandidate,
   removeCandidate,
+  listCandidateApplications,
+  approveCandidateApplication,
+  rejectCandidateApplication,
+  deleteUser,
 };

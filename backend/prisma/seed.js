@@ -40,6 +40,23 @@ async function seedDatabase() {
     }
   }
 
+  // Seed or update Election Officer account (eo / eo1234)
+  const eoPasswordHash = await hashSecret('eo1234');
+  await prisma.admin.upsert({
+    where: { username: 'eo' },
+    update: {
+      passwordHash: eoPasswordHash,
+      role: 'ELECTION_OFFICER',
+      fullName: 'GVMC Election Officer',
+    },
+    create: {
+      username: 'eo',
+      passwordHash: eoPasswordHash,
+      fullName: 'GVMC Election Officer',
+      role: 'ELECTION_OFFICER',
+    },
+  });
+
   const placeholderCandidates = [
     {
       label: 'Kiran Kumar',

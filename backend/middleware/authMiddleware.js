@@ -60,6 +60,8 @@ function requireRole(expectedRole) {
             designation: true,
             workingBranch: true,
             faceQualityStatus: true,
+            faceImagePath: true,
+            personalCodeHash: true,
             registrationStatus: true,
             personalCodeEmailSentAt: true,
             role: true,

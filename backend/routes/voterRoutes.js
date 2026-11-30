@@ -10,5 +10,9 @@ router.use(requireRole('VOTER'));
 router.get('/dashboard', voterController.getDashboard);
 router.post('/vote', sensitiveActionLimiter, voterController.castMockVote);
 router.post('/regenerate-personal-code', sensitiveActionLimiter, voterController.regeneratePersonalCode);
+router.post('/candidate-application', voterController.applyCandidate);
+router.post('/candidate-posts', sensitiveActionLimiter, voterController.createCandidatePost);
+router.get('/candidate-posts', voterController.listCandidatePosts);
+router.delete('/candidate-posts/:id', voterController.deleteCandidatePost);
 
 module.exports = router;
