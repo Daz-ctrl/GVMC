@@ -131,14 +131,25 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderBallotOptions(options) {
+    if (!options || options.length === 0) {
+      ballotOptionsList.innerHTML =
+        '<p class="field-hint">No candidates have been added to this mock election yet.</p>';
+      return;
+    }
+
     ballotOptionsList.innerHTML = options
       .map(
         (opt) => `
       <label class="ballot-option" data-option-id="${opt.id}">
         <input type="radio" name="ballotOption" value="${opt.id}" />
+        <img
+          src="${escapeHtml(opt.photoUrl || '/assets/candidate-1.svg')}"
+          alt="${escapeHtml(opt.label)}"
+          class="candidate-avatar"
+        />
         <div>
-          <div style="font-weight: 600; color: var(--navy-900);">${escapeHtml(opt.label)}</div>
-          <div style="font-size: 0.82rem; color: var(--slate-600);">${escapeHtml(opt.description)}</div>
+          <div style="font-weight: 700; color: var(--navy-900); font-size: 0.96rem;">${escapeHtml(opt.label)}</div>
+          <div style="font-size: 0.8rem; color: var(--slate-600); margin-top: 0.15rem;">${escapeHtml(opt.description)}</div>
         </div>
       </label>
     `

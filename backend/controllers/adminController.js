@@ -1,7 +1,13 @@
 const prisma = require('../config/prisma');
 const { verifySecret } = require('../services/cryptoService');
 const { buildRegistrationsWorkbook, buildRegistrationsCsv } = require('../services/excelService');
-const { createSignedFaceImageUrl, downloadFaceImageBuffer } = require('../services/storageService');
+const {
+  createSignedFaceImageUrl,
+  downloadFaceImageBuffer,
+  uploadFaceImage,
+  deleteFaceImage,
+  parseImageDataUrl,
+} = require('../services/storageService');
 const { logAdminAction } = require('../services/auditService');
 const { signSessionToken, setSessionCookie, clearSessionCookie } = require('../middleware/authMiddleware');
 const { getOrIssueCsrfToken } = require('../middleware/csrfMiddleware');
@@ -563,6 +569,178 @@ async function getAuditLogs(req, res) {
   }
 }
 
+async function listCandidates(req, res) {
+  try {
+    const election = await prisma.mockElection.findFirst({
+      where: { status: 'ACTIVE' },
+      orderBy: { startDate: 'desc' },
+      include: {
+        options: {
+          orderBy: { id: 'asc' },
+        },
+      },
+    });
+
+    if (!election) {
+      return res.json({ election: null, candidates: [] });
+    }
+
+    const candidates = await Promise.all(
+      election.options.map(async (opt) => {
+        let resolvedUrl = opt.photoUrl || '/assets/candidate-1.svg';
+        if (opt.photoPath) {
+          const signed = await createSignedFaceImageUrl(opt.photoPath, 600);
+          if (signed) resolvedUrl = signed;
+        }
+        return {
+          id: opt.id,
+          name: opt.label,
+          description: opt.description,
+          photoUrl: resolvedUrl,
+          voteCount: opt.voteCount,
+        };
+      })
+    );
+
+    return res.json({
+      election: {
+        id: election.id,
+        title: election.title,
+        status: election.status,
+      },
+      candidates,
+    });
+  } catch (err) {
+    console.error('List candidates error:', err);
+    return res.status(500).json({ error: 'Failed to load mock ballot candidates.' });
+  }
+}
+
+async function addCandidate(req, res) {
+  let uploadedPhotoPath = null;
+  try {
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+    const description =
+      typeof req.body?.description === 'string' && req.body.description.trim()
+        ? req.body.description.trim()
+        : 'Mock Election Candidate';
+    const photoBase64 = typeof req.body?.photoBase64 === 'string' ? req.body.photoBase64.trim() : '';
+    const rawPhotoUrl = typeof req.body?.photoUrl === 'string' ? req.body.photoUrl.trim() : '';
+
+    if (name.length < 2 || name.length > 150) {
+      return res.status(400).json({ error: 'Candidate name must be between 2 and 150 characters.' });
+    }
+    if (description.length > 300) {
+      return res.status(400).json({ error: 'Candidate role/description must be 300 characters or fewer.' });
+    }
+
+    const election = await prisma.mockElection.findFirst({
+      where: { status: 'ACTIVE' },
+      orderBy: { startDate: 'desc' },
+      include: { _count: { select: { options: true } } },
+    });
+
+    if (!election) {
+      return res.status(404).json({ error: 'No active mock election found.' });
+    }
+
+    let photoUrl = null;
+    if (photoBase64) {
+      if (!parseImageDataUrl(photoBase64)) {
+        return res.status(400).json({
+          error: 'Candidate photo must be a compressed JPEG, PNG, or WebP under 450 KB.',
+        });
+      }
+      uploadedPhotoPath = await uploadFaceImage(photoBase64, 'candidates');
+    } else if (rawPhotoUrl) {
+      if (!/^(\/assets\/[A-Za-z0-9._-]+|https?:\/\/.+)$/.test(rawPhotoUrl) || rawPhotoUrl.length > 500) {
+        return res.status(400).json({ error: 'Photo URL must be an https:// URL or /assets/ path.' });
+      }
+      photoUrl = rawPhotoUrl;
+    } else {
+      const idx = (election._count.options % 4) + 1;
+      photoUrl = `/assets/candidate-${idx}.svg`;
+    }
+
+    const created = await prisma.mockElectionOption.create({
+      data: {
+        electionId: election.id,
+        label: name,
+        description,
+        photoUrl,
+        photoPath: uploadedPhotoPath,
+      },
+    });
+
+    await logAdminAction({
+      adminId: req.admin.id,
+      action: 'ADMIN_ADD_CANDIDATE',
+      targetType: 'MockElectionOption',
+      targetId: created.id,
+      details: { name: created.label, electionId: election.id },
+      req,
+    });
+
+    return res.status(201).json({
+      message: `Candidate "${created.label}" added to the mock ballot.`,
+      candidate: {
+        id: created.id,
+        name: created.label,
+        description: created.description,
+        photoUrl: created.photoPath
+          ? (await createSignedFaceImageUrl(created.photoPath, 600)) || '/assets/candidate-1.svg'
+          : created.photoUrl,
+        voteCount: created.voteCount,
+      },
+    });
+  } catch (err) {
+    if (uploadedPhotoPath) {
+      await deleteFaceImage(uploadedPhotoPath);
+    }
+    console.error('Add candidate error:', err);
+    return res.status(500).json({ error: 'Failed to add candidate.' });
+  }
+}
+
+async function removeCandidate(req, res) {
+  try {
+    const candidateId = Number.parseInt(req.params.id, 10);
+    if (!Number.isInteger(candidateId) || candidateId <= 0) {
+      return res.status(400).json({ error: 'Invalid candidate ID.' });
+    }
+
+    const existing = await prisma.mockElectionOption.findUnique({
+      where: { id: candidateId },
+    });
+
+    if (!existing) {
+      return res.status(404).json({ error: 'Candidate not found.' });
+    }
+
+    await prisma.mockElectionOption.delete({
+      where: { id: candidateId },
+    });
+
+    if (existing.photoPath) {
+      await deleteFaceImage(existing.photoPath);
+    }
+
+    await logAdminAction({
+      adminId: req.admin.id,
+      action: 'ADMIN_REMOVE_CANDIDATE',
+      targetType: 'MockElectionOption',
+      targetId: candidateId,
+      details: { name: existing.label },
+      req,
+    });
+
+    return res.json({ message: `Candidate "${existing.label}" removed from the mock ballot.` });
+  } catch (err) {
+    console.error('Remove candidate error:', err);
+    return res.status(500).json({ error: 'Failed to remove candidate.' });
+  }
+}
+
 module.exports = {
   adminLogin,
   adminLogout,
@@ -574,4 +752,7 @@ module.exports = {
   exportUsersExcel,
   exportUsersCsv,
   getAuditLogs,
+  listCandidates,
+  addCandidate,
+  removeCandidate,
 };

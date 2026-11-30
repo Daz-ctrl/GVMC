@@ -75,10 +75,10 @@ function parseImageDataUrl(dataUrl) {
   };
 }
 
-async function uploadFaceImage(dataUrl) {
+async function uploadFaceImage(dataUrl, folder = 'registrations') {
   const parsed = parseImageDataUrl(dataUrl);
   if (!parsed) {
-    const err = new Error('Captured face image must be a compressed JPEG/PNG/WebP under 450 KB.');
+    const err = new Error('Uploaded image must be a compressed JPEG/PNG/WebP under 450 KB.');
     err.statusCode = 400;
     throw err;
   }
@@ -91,7 +91,8 @@ async function uploadFaceImage(dataUrl) {
 
   await ensureBucketExists();
 
-  const objectPath = `registrations/${crypto.randomUUID()}.${parsed.ext}`;
+  const safeFolder = String(folder || 'registrations').replace(/[^a-z0-9_-]/gi, '');
+  const objectPath = `${safeFolder}/${crypto.randomUUID()}.${parsed.ext}`;
   const { error } = await client.storage
     .from(env.supabase.bucket)
     .upload(objectPath, parsed.buffer, {

@@ -244,6 +244,7 @@ async function runTests() {
     assert.equal(dashJson.voter.officeLocation, 'Custom Ward 12 Office');
     assert.equal(dashJson.election.hasVoted, false);
     assert.ok(dashJson.election.options.length >= 2);
+    assert.ok(dashJson.election.options[0].photoUrl);
 
     const electionId = dashJson.election.id;
     const optionId = dashJson.election.options[0].id;
@@ -351,6 +352,24 @@ async function runTests() {
     assert.ok(csvText.includes('Assistant Engineer'));
     assert.ok(csvText.includes('surya.kiran.demo@gmail.com'));
 
+    // Admin candidate management (list, add, remove)
+    const candListRes = await admin.request('GET', '/api/admin/candidates');
+    assert.equal(candListRes.status, 200);
+    const candListJson = await candListRes.json();
+    assert.ok(candListJson.candidates.length >= 4);
+
+    const addCandRes = await admin.request('POST', '/api/admin/candidates', {
+      name: 'Test Candidate',
+      description: 'Test Ward Nominee',
+    });
+    assert.equal(addCandRes.status, 201);
+    const addCandJson = await addCandRes.json();
+    assert.equal(addCandJson.candidate.name, 'Test Candidate');
+    assert.ok(addCandJson.candidate.photoUrl);
+
+    const delCandRes = await admin.request('DELETE', `/api/admin/candidates/${addCandJson.candidate.id}`);
+    assert.equal(delCandRes.status, 200);
+
     const auditRes = await admin.request('GET', '/api/admin/audit-logs');
     assert.equal(auditRes.status, 200);
     const auditJson = await auditRes.json();
@@ -360,6 +379,8 @@ async function runTests() {
     assert.ok(actions.includes('ADMIN_UPDATE_USER_STATUS'));
     assert.ok(actions.includes('ADMIN_EXPORT_EXCEL'));
     assert.ok(actions.includes('ADMIN_EXPORT_CSV'));
+    assert.ok(actions.includes('ADMIN_ADD_CANDIDATE'));
+    assert.ok(actions.includes('ADMIN_REMOVE_CANDIDATE'));
 
     console.log('ALL E2E TESTS PASSED SUCCESSFULLY!');
   } finally {

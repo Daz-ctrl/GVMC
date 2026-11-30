@@ -17,6 +17,9 @@ router.get('/users/export', adminController.exportUsersExcel);
 router.get('/users/export-csv', adminController.exportUsersCsv);
 router.get('/users/:id', adminController.getUserDetails);
 router.patch('/users/:id/status', adminController.updateUserStatus);
+router.get('/candidates', adminController.listCandidates);
+router.post('/candidates', adminController.addCandidate);
+router.delete('/candidates/:id', adminController.removeCandidate);
 router.get('/audit-logs', adminController.getAuditLogs);
 
 module.exports = router;

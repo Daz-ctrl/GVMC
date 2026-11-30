@@ -160,6 +160,45 @@
         </div>
       </section>
 
+      <!-- Mock Ballot Candidates Management -->
+      <section class="card" style="margin-bottom: 1.5rem;">
+        <div class="toolbar">
+          <div>
+            <h2 class="card-title" style="font-size: 1.2rem;">Mock Ballot Candidates</h2>
+            <p class="card-subtitle" id="candidates-election-subtitle">Add or remove candidates displayed on the voter mock ballot.</p>
+          </div>
+          <button type="button" id="refresh-candidates-btn" class="btn btn-outline btn-sm">Refresh Candidates</button>
+        </div>
+
+        <div id="candidates-alert" class="alert hidden" role="alert"></div>
+
+        <div class="dashboard-grid" style="align-items: start;">
+          <div>
+            <div id="candidates-list">
+              <p class="field-hint">Loading candidates...</p>
+            </div>
+          </div>
+
+          <form id="add-candidate-form" style="background: var(--slate-50); border: 1px solid var(--slate-200); border-radius: var(--radius-md); padding: 1.15rem;" novalidate>
+            <h3 style="margin: 0 0 0.85rem; font-size: 1rem; color: var(--navy-900);">Add New Candidate</h3>
+            <div class="form-group">
+              <label for="candidateName">Candidate Name <span class="required-mark">*</span></label>
+              <input type="text" id="candidateName" placeholder="e.g., Arjun Rao" maxlength="150" required />
+            </div>
+            <div class="form-group">
+              <label for="candidateRole">Role / Description</label>
+              <input type="text" id="candidateRole" placeholder="e.g., Ward 14 Civic Representative (Demo)" maxlength="300" />
+            </div>
+            <div class="form-group">
+              <label for="candidatePhotoFile">Candidate Photo (Optional)</label>
+              <input type="file" id="candidatePhotoFile" accept="image/jpeg,image/png,image/webp" />
+              <div class="field-hint">Uploads compressed JPEG to Supabase Storage, or leave empty to use a default placeholder portrait.</div>
+            </div>
+            <button type="submit" id="add-candidate-btn" class="btn btn-accent btn-block">Add Candidate</button>
+          </form>
+        </div>
+      </section>
+
       <!-- Branch Breakdown & Audit Logs -->
       <div class="dashboard-grid">
         <section class="card">

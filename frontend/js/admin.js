@@ -94,7 +94,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function loadAllAdminData() {
-    await Promise.all([loadStats(), loadUsers(), loadAuditLogs()]);
+    await Promise.all([loadStats(), loadUsers(), loadCandidates(), loadAuditLogs()]);
   }
 
   async function loadStats() {
@@ -479,6 +479,148 @@ document.addEventListener('DOMContentLoaded', () => {
       confirmExportBtn.textContent = isCsv ? 'Confirm & Download .csv' : 'Confirm & Download .xlsx';
     }
   });
+
+  // Mock Ballot Candidates Management
+  const candidatesListEl = document.getElementById('candidates-list');
+  const candidatesAlertEl = document.getElementById('candidates-alert');
+  const addCandidateForm = document.getElementById('add-candidate-form');
+  const addCandidateBtn = document.getElementById('add-candidate-btn');
+  const refreshCandidatesBtn = document.getElementById('refresh-candidates-btn');
+
+  async function loadCandidates() {
+    try {
+      const data = await apiRequest('/api/admin/candidates');
+      const subtitle = document.getElementById('candidates-election-subtitle');
+      if (data.election && subtitle) {
+        subtitle.textContent = `Ballot: ${data.election.title}`;
+      }
+      if (!data.candidates || data.candidates.length === 0) {
+        candidatesListEl.innerHTML =
+          '<p class="field-hint">No candidates on the mock ballot yet. Add a candidate on the right.</p>';
+        return;
+      }
+
+      candidatesListEl.innerHTML = data.candidates
+        .map(
+          (c) => `
+        <div class="candidate-admin-item">
+          <div style="display:flex; align-items:center; gap:0.85rem; min-width:0;">
+            <img src="${escapeHtml(c.photoUrl)}" alt="${escapeHtml(c.name)}" class="candidate-avatar" />
+            <div style="min-width:0;">
+              <div style="font-weight:700; color:var(--navy-900);">${escapeHtml(c.name)}</div>
+              <div style="font-size:0.82rem; color:var(--slate-600);">${escapeHtml(c.description)}</div>
+              <div style="font-size:0.78rem; color:var(--green-700); font-weight:600; margin-top:0.2rem;">
+                Mock Votes: ${c.voteCount}
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            class="btn btn-danger-outline btn-sm remove-candidate-btn"
+            data-candidate-id="${c.id}"
+            data-candidate-name="${escapeHtml(c.name)}"
+          >
+            Remove
+          </button>
+        </div>
+      `
+        )
+        .join('');
+    } catch (err) {
+      showAlert(candidatesAlertEl, err.message || 'Unable to load candidates.', 'error');
+    }
+  }
+
+  function compressImageFileToJpeg(file, maxWidth = 320, quality = 0.75) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+          const w = Math.round(img.width * scale);
+          const h = Math.round(img.height * scale);
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.onerror = () => reject(new Error('Invalid image file selected.'));
+        img.src = reader.result;
+      };
+      reader.onerror = () => reject(new Error('Failed to read selected image file.'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  addCandidateForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    showAlert(candidatesAlertEl, '');
+
+    const name = document.getElementById('candidateName').value.trim();
+    const description = document.getElementById('candidateRole').value.trim();
+    const fileInput = document.getElementById('candidatePhotoFile');
+    const file = fileInput.files && fileInput.files[0];
+
+    if (name.length < 2) {
+      showAlert(candidatesAlertEl, 'Please enter a candidate name (at least 2 characters).', 'error');
+      return;
+    }
+
+    addCandidateBtn.disabled = true;
+    addCandidateBtn.textContent = 'Adding...';
+
+    try {
+      let photoBase64 = '';
+      if (file) {
+        photoBase64 = await compressImageFileToJpeg(file);
+      }
+
+      const res = await apiRequest('/api/admin/candidates', {
+        method: 'POST',
+        body: JSON.stringify({
+          name,
+          description: description || 'Mock Election Candidate',
+          photoBase64: photoBase64 || undefined,
+        }),
+      });
+
+      addCandidateForm.reset();
+      showAlert(candidatesAlertEl, res.message, 'success');
+      await Promise.all([loadCandidates(), loadAuditLogs()]);
+    } catch (err) {
+      showAlert(candidatesAlertEl, err.message || 'Failed to add candidate.', 'error');
+    } finally {
+      addCandidateBtn.disabled = false;
+      addCandidateBtn.textContent = 'Add Candidate';
+    }
+  });
+
+  candidatesListEl.addEventListener('click', async (e) => {
+    const btn = e.target.closest('.remove-candidate-btn');
+    if (!btn) return;
+    const candidateId = btn.getAttribute('data-candidate-id');
+    const candidateName = btn.getAttribute('data-candidate-name');
+    if (!window.confirm(`Remove "${candidateName}" from the mock ballot?`)) {
+      return;
+    }
+
+    btn.disabled = true;
+    showAlert(candidatesAlertEl, '');
+    try {
+      const res = await apiRequest(`/api/admin/candidates/${candidateId}`, {
+        method: 'DELETE',
+      });
+      showAlert(candidatesAlertEl, res.message, 'success');
+      await Promise.all([loadCandidates(), loadAuditLogs()]);
+    } catch (err) {
+      showAlert(candidatesAlertEl, err.message || 'Failed to remove candidate.', 'error');
+      btn.disabled = false;
+    }
+  });
+
+  refreshCandidatesBtn.addEventListener('click', loadCandidates);
 
   checkSession();
 });

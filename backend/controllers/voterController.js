@@ -6,11 +6,28 @@ const {
   generateReceiptCode,
 } = require('../services/cryptoService');
 const { sendPersonalCodeEmail } = require('../services/emailService');
+const { createSignedFaceImageUrl } = require('../services/storageService');
 const { PERSONAL_CODE_REGEX } = require('../middleware/validationMiddleware');
+
+async function resolveOptionPhotoUrl(opt) {
+  if (opt.photoPath) {
+    const signed = await createSignedFaceImageUrl(opt.photoPath, 600);
+    if (signed) return signed;
+  }
+  return opt.photoUrl || '/assets/candidate-1.svg';
+}
 
 async function getDashboard(req, res) {
   try {
     const userId = req.user.id;
+
+    const optionSelect = {
+      id: true,
+      label: true,
+      description: true,
+      photoUrl: true,
+      photoPath: true,
+    };
 
     let election = await prisma.mockElection.findFirst({
       where: { status: 'ACTIVE' },
@@ -18,11 +35,7 @@ async function getDashboard(req, res) {
       include: {
         options: {
           orderBy: { id: 'asc' },
-          select: {
-            id: true,
-            label: true,
-            description: true,
-          },
+          select: optionSelect,
         },
       },
     });
@@ -33,30 +46,37 @@ async function getDashboard(req, res) {
         include: {
           options: {
             orderBy: { id: 'asc' },
-            select: {
-              id: true,
-              label: true,
-              description: true,
-            },
+            select: optionSelect,
           },
         },
       });
     }
 
     let userVote = null;
+    let resolvedOptions = [];
     if (election) {
-      userVote = await prisma.mockVote.findUnique({
-        where: {
-          userId_electionId: {
-            userId,
-            electionId: election.id,
+      [userVote, resolvedOptions] = await Promise.all([
+        prisma.mockVote.findUnique({
+          where: {
+            userId_electionId: {
+              userId,
+              electionId: election.id,
+            },
           },
-        },
-        select: {
-          receiptCode: true,
-          createdAt: true,
-        },
-      });
+          select: {
+            receiptCode: true,
+            createdAt: true,
+          },
+        }),
+        Promise.all(
+          election.options.map(async (opt) => ({
+            id: opt.id,
+            label: opt.label,
+            description: opt.description,
+            photoUrl: await resolveOptionPhotoUrl(opt),
+          }))
+        ),
+      ]);
     }
 
     return res.json({
@@ -85,7 +105,7 @@ async function getDashboard(req, res) {
             status: election.status,
             startDate: election.startDate,
             endDate: election.endDate,
-            options: election.options,
+            options: resolvedOptions,
             hasVoted: Boolean(userVote),
             receiptCode: userVote ? userVote.receiptCode : null,
             votedAt: userVote ? userVote.createdAt : null,

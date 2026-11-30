@@ -78,6 +78,8 @@ model MockElectionOption {
   electionId  Int
   label       String       @db.VarChar(150)
   description String       @db.VarChar(300)
+  photoUrl    String?      @db.VarChar(500)
+  photoPath   String?      @db.VarChar(255)
   voteCount   Int          @default(0)
   election    MockElection @relation(fields: [electionId], references: [id], onDelete: Cascade)
 

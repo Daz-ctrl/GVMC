@@ -40,8 +40,32 @@ async function seedDatabase() {
     }
   }
 
+  const placeholderCandidates = [
+    {
+      label: 'Kiran Kumar',
+      description: 'Placeholder Candidate — Civic Infrastructure & Ward Services',
+      photoUrl: '/assets/candidate-1.svg',
+    },
+    {
+      label: 'Priya Deshmukh',
+      description: 'Placeholder Candidate — Public Parks & Sanitation',
+      photoUrl: '/assets/candidate-2.svg',
+    },
+    {
+      label: 'Ramesh Naidu',
+      description: 'Placeholder Candidate — Urban Mobility & Streetlighting',
+      photoUrl: '/assets/candidate-3.svg',
+    },
+    {
+      label: 'Sneha Reddy',
+      description: 'Placeholder Candidate — Digital Civic Services & Welfare',
+      photoUrl: '/assets/candidate-4.svg',
+    },
+  ];
+
   const existingElection = await prisma.mockElection.findFirst({
     where: { title: 'GVMC Educational Mock Civic Priorities Poll 2026' },
+    include: { options: true, _count: { select: { votes: true } } },
   });
 
   if (!existingElection) {
@@ -52,32 +76,28 @@ async function seedDatabase() {
       data: {
         title: 'GVMC Educational Mock Civic Priorities Poll 2026',
         description:
-          'Fictional municipal demonstration poll to illustrate secure mock ballot submission and administrative verification.',
+          'Fictional municipal demonstration ballot to illustrate secure mock voting and administrative candidate management.',
         status: 'ACTIVE',
         startDate,
         endDate,
         options: {
-          create: [
-            {
-              label: 'Proposal A — Coastal Green Parks & Walkways',
-              description: 'Simulated ward-level initiative for shaded pedestrian pathways and neighborhood parks.',
-            },
-            {
-              label: 'Proposal B — Smart Storm-Water Drainage Network',
-              description: 'Simulated municipal infrastructure upgrade for monsoon drainage resilience.',
-            },
-            {
-              label: 'Proposal C — Solar Streetlighting & Transit Shelters',
-              description: 'Simulated clean-energy lighting and accessible public transit stops.',
-            },
-            {
-              label: 'Proposal D — Digital Civic Service Kiosks',
-              description: 'Simulated neighborhood self-service terminals for utility and civic requests.',
-            },
-          ],
+          create: placeholderCandidates,
         },
       },
     });
+  } else if (
+    existingElection._count.votes === 0 &&
+    existingElection.options.some((o) => o.label.startsWith('Proposal A —'))
+  ) {
+    await prisma.$transaction([
+      prisma.mockElectionOption.deleteMany({ where: { electionId: existingElection.id } }),
+      prisma.mockElectionOption.createMany({
+        data: placeholderCandidates.map((c) => ({
+          ...c,
+          electionId: existingElection.id,
+        })),
+      }),
+    ]);
   }
 
   const shouldSeedSampleVoters = process.env.SEED_SAMPLE_VOTERS === 'true';
