@@ -109,6 +109,7 @@ document.addEventListener('DOMContentLoaded', () => {
       loadUsers(),
       loadCandidates(),
       loadCandidateApplications(),
+      loadAdminPolls(),
       loadAuditLogs(),
     ]);
   }
@@ -823,6 +824,137 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   refreshCandidatesBtn.addEventListener('click', loadCandidates);
+
+  // Leader & Official Polls Management
+  const adminPollsListEl = document.getElementById('admin-polls-list');
+  const adminPollsAlertEl = document.getElementById('admin-polls-alert');
+  const adminCreatePollForm = document.getElementById('admin-create-poll-form');
+  const adminCreatePollBtn = document.getElementById('admin-create-poll-btn');
+  const refreshAdminPollsBtn = document.getElementById('refresh-admin-polls-btn');
+
+  async function loadAdminPolls() {
+    try {
+      const data = await apiRequest('/api/admin/polls');
+      const polls = data.polls || [];
+      if (polls.length === 0) {
+        adminPollsListEl.innerHTML =
+          '<p class="field-hint">No polls have been launched yet. Use the form on the right to conduct a poll.</p>';
+        return;
+      }
+
+      adminPollsListEl.innerHTML = polls
+        .map(
+          (poll) => `
+        <div class="poll-card" style="margin-bottom: 0.85rem;">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem;">
+            <div>
+              <div style="font-size:0.8rem; color:var(--slate-600);">
+                <strong>${escapeHtml(poll.creator.name)}</strong> (${escapeHtml(poll.creator.role)}) &bull; ${poll.totalVotes} vote(s)
+                ${poll.isClosed ? '<span class="badge badge-neutral" style="margin-left:0.35rem;">Closed</span>' : '<span class="badge badge-success" style="margin-left:0.35rem;">Open</span>'}
+              </div>
+              <div class="poll-question" style="margin:0.35rem 0 0.6rem;">${escapeHtml(poll.question)}</div>
+            </div>
+            <div style="display:flex; gap:0.35rem;">
+              <button type="button" class="btn btn-outline btn-sm admin-toggle-poll-btn" data-id="${poll.id}">${poll.isClosed ? 'Reopen' : 'Close'}</button>
+              <button type="button" class="btn btn-danger-outline btn-sm admin-delete-poll-btn" data-id="${poll.id}">Delete</button>
+            </div>
+          </div>
+          <div class="poll-options-list">
+            ${poll.options
+              .map(
+                (o) => `
+              <div class="poll-option-btn" style="cursor:default;">
+                <span class="poll-option-bar" style="width:${o.percentage}%;"></span>
+                <span class="poll-option-label">${escapeHtml(o.label)}</span>
+                <span class="poll-option-stats">${o.voteCount} (${o.percentage}%)</span>
+              </div>
+            `
+              )
+              .join('')}
+          </div>
+          <div style="margin-top:0.55rem; font-size:0.82rem; color:var(--slate-600);">
+            Reactions: ${(poll.reactions || []).map((r) => `${r.emoji} ${r.count}`).join(' &bull; ')}
+          </div>
+        </div>
+      `
+        )
+        .join('');
+    } catch (err) {
+      showAlert(adminPollsAlertEl, err.message || 'Unable to load polls.', 'error');
+    }
+  }
+
+  adminCreatePollForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    showAlert(adminPollsAlertEl, '');
+
+    const question = document.getElementById('adminPollQuestion').value.trim();
+    const options = document
+      .getElementById('adminPollOptions')
+      .value.split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    if (question.length < 5) {
+      showAlert(adminPollsAlertEl, 'Poll question must be at least 5 characters.', 'error');
+      return;
+    }
+    if (options.length < 2 || options.length > 6) {
+      showAlert(adminPollsAlertEl, 'Please enter between 2 and 6 poll options (one per line).', 'error');
+      return;
+    }
+
+    adminCreatePollBtn.disabled = true;
+    adminCreatePollBtn.textContent = 'Launching...';
+    try {
+      const res = await apiRequest('/api/admin/polls', {
+        method: 'POST',
+        body: JSON.stringify({ question, options }),
+      });
+      adminCreatePollForm.reset();
+      showAlert(adminPollsAlertEl, res.message, 'success');
+      await Promise.all([loadAdminPolls(), loadAuditLogs()]);
+    } catch (err) {
+      showAlert(adminPollsAlertEl, err.message || 'Failed to launch poll.', 'error');
+    } finally {
+      adminCreatePollBtn.disabled = false;
+      adminCreatePollBtn.textContent = 'Launch Poll';
+    }
+  });
+
+  adminPollsListEl.addEventListener('click', async (e) => {
+    const toggleBtn = e.target.closest('.admin-toggle-poll-btn');
+    if (toggleBtn) {
+      const id = toggleBtn.getAttribute('data-id');
+      toggleBtn.disabled = true;
+      try {
+        const res = await apiRequest(`/api/admin/polls/${id}/close`, { method: 'PATCH' });
+        showAlert(adminPollsAlertEl, res.message, 'success');
+        await Promise.all([loadAdminPolls(), loadAuditLogs()]);
+      } catch (err) {
+        showAlert(adminPollsAlertEl, err.message || 'Failed to update poll.', 'error');
+        toggleBtn.disabled = false;
+      }
+      return;
+    }
+
+    const delBtn = e.target.closest('.admin-delete-poll-btn');
+    if (delBtn) {
+      const id = delBtn.getAttribute('data-id');
+      if (!window.confirm('Delete this poll permanently?')) return;
+      delBtn.disabled = true;
+      try {
+        const res = await apiRequest(`/api/admin/polls/${id}`, { method: 'DELETE' });
+        showAlert(adminPollsAlertEl, res.message, 'success');
+        await Promise.all([loadAdminPolls(), loadAuditLogs()]);
+      } catch (err) {
+        showAlert(adminPollsAlertEl, err.message || 'Failed to delete poll.', 'error');
+        delBtn.disabled = false;
+      }
+    }
+  });
+
+  refreshAdminPollsBtn.addEventListener('click', loadAdminPolls);
 
   checkSession();
 });

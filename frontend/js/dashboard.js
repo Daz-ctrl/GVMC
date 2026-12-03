@@ -58,6 +58,23 @@ document.addEventListener('DOMContentLoaded', () => {
   const refreshPostsBtn = document.getElementById('refresh-posts-btn');
   const postsAlert = document.getElementById('posts-alert');
 
+  // Leader Polls & Reactions elements
+  const conductPollBtn = document.getElementById('conduct-poll-btn');
+  const feedConductPollBtn = document.getElementById('feed-conduct-poll-btn');
+  const conductPollModal = document.getElementById('conduct-poll-modal');
+  const closePollX = document.getElementById('close-poll-x');
+  const cancelPollBtn = document.getElementById('cancel-poll-btn');
+  const conductPollForm = document.getElementById('conduct-poll-form');
+  const pollModalAlert = document.getElementById('poll-modal-alert');
+  const pollQuestionInput = document.getElementById('pollQuestion');
+  const pollOptionsInputs = document.getElementById('poll-options-inputs');
+  const addPollOptionBtn = document.getElementById('add-poll-option-btn');
+  const pollPersonalCode = document.getElementById('pollPersonalCode');
+  const submitPollBtn = document.getElementById('submit-poll-btn');
+  const leaderPollsList = document.getElementById('leader-polls-list');
+  const refreshPollsBtn = document.getElementById('refresh-polls-btn');
+  const pollsAlert = document.getElementById('polls-alert');
+
   let dashboardData = null;
 
   const STATUS_LABELS = {
@@ -169,6 +186,8 @@ document.addEventListener('DOMContentLoaded', () => {
       applyCandidateBtn.classList.add('hidden');
       makePostBtn.classList.remove('hidden');
       feedMakePostBtn.classList.remove('hidden');
+      conductPollBtn.classList.remove('hidden');
+      feedConductPollBtn.classList.remove('hidden');
     } else if (candApp && candApp.status === 'PENDING') {
       candidateStatusPill.classList.remove('hidden', 'badge-success', 'badge-danger', 'badge-info');
       candidateStatusPill.classList.add('badge-warning');
@@ -178,6 +197,8 @@ document.addEventListener('DOMContentLoaded', () => {
       applyCandidateBtn.disabled = true;
       makePostBtn.classList.add('hidden');
       feedMakePostBtn.classList.add('hidden');
+      conductPollBtn.classList.add('hidden');
+      feedConductPollBtn.classList.add('hidden');
     } else if (candApp && candApp.status === 'REJECTED') {
       candidateStatusPill.classList.remove('hidden', 'badge-success', 'badge-warning', 'badge-info');
       candidateStatusPill.classList.add('badge-danger');
@@ -187,6 +208,8 @@ document.addEventListener('DOMContentLoaded', () => {
       applyCandidateBtn.disabled = false;
       makePostBtn.classList.add('hidden');
       feedMakePostBtn.classList.add('hidden');
+      conductPollBtn.classList.add('hidden');
+      feedConductPollBtn.classList.add('hidden');
     } else {
       candidateStatusPill.classList.add('hidden');
       applyCandidateBtn.classList.remove('hidden');
@@ -194,9 +217,12 @@ document.addEventListener('DOMContentLoaded', () => {
       applyCandidateBtn.disabled = false;
       makePostBtn.classList.add('hidden');
       feedMakePostBtn.classList.add('hidden');
+      conductPollBtn.classList.add('hidden');
+      feedConductPollBtn.classList.add('hidden');
     }
 
     renderBallotOptions(election.options || [], election.positions || []);
+    loadPolls();
     loadCandidatePosts();
   }
 
@@ -679,6 +705,237 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   refreshPostsBtn.addEventListener('click', loadCandidatePosts);
+
+  // Leader Polls & Community Reactions
+  function resetPollOptionInputs() {
+    pollOptionsInputs.innerHTML = `
+      <input type="text" class="poll-option-input" placeholder="Option 1" maxlength="150" required />
+      <input type="text" class="poll-option-input" placeholder="Option 2" maxlength="150" required />
+    `;
+    addPollOptionBtn.disabled = false;
+  }
+
+  const openPollModal = () => {
+    showAlert(pollModalAlert, '');
+    conductPollForm.reset();
+    resetPollOptionInputs();
+    conductPollModal.classList.add('open');
+  };
+
+  conductPollBtn.addEventListener('click', openPollModal);
+  feedConductPollBtn.addEventListener('click', openPollModal);
+  closePollX.addEventListener('click', () => conductPollModal.classList.remove('open'));
+  cancelPollBtn.addEventListener('click', () => conductPollModal.classList.remove('open'));
+
+  addPollOptionBtn.addEventListener('click', () => {
+    const count = pollOptionsInputs.querySelectorAll('.poll-option-input').length;
+    if (count >= 6) return;
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'poll-option-input';
+    input.placeholder = `Option ${count + 1}`;
+    input.maxLength = 150;
+    pollOptionsInputs.appendChild(input);
+    if (count + 1 >= 6) {
+      addPollOptionBtn.disabled = true;
+    }
+  });
+
+  conductPollForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    showAlert(pollModalAlert, '');
+
+    const question = pollQuestionInput.value.trim();
+    const options = Array.from(pollOptionsInputs.querySelectorAll('.poll-option-input'))
+      .map((el) => el.value.trim())
+      .filter(Boolean);
+    const personalCode = pollPersonalCode.value.trim();
+
+    if (question.length < 5) {
+      showAlert(pollModalAlert, 'Please enter a poll question (at least 5 characters).', 'error');
+      return;
+    }
+    if (options.length < 2) {
+      showAlert(pollModalAlert, 'Please provide at least 2 poll options.', 'error');
+      return;
+    }
+    if (!/^\d{6}$/.test(personalCode)) {
+      showAlert(pollModalAlert, 'Please enter your valid 6-digit Personal Code.', 'error');
+      return;
+    }
+
+    submitPollBtn.disabled = true;
+    submitPollBtn.textContent = 'Launching...';
+    try {
+      const res = await apiRequest('/api/voter/polls', {
+        method: 'POST',
+        body: JSON.stringify({ question, options, personalCode }),
+      });
+      conductPollModal.classList.remove('open');
+      showAlert(dashboardAlert, res.message, 'success');
+      await loadPolls();
+    } catch (err) {
+      showAlert(pollModalAlert, err.message || 'Failed to launch poll.', 'error');
+    } finally {
+      submitPollBtn.disabled = false;
+      submitPollBtn.textContent = 'Launch Poll';
+    }
+  });
+
+  async function loadPolls() {
+    try {
+      const res = await apiRequest('/api/voter/polls');
+      renderPolls(res.polls || []);
+    } catch (err) {
+      leaderPollsList.innerHTML = `<p class="field-hint" style="text-align: center; color: var(--red-700);">Failed to load polls: ${escapeHtml(err.message)}</p>`;
+    }
+  }
+
+  function renderPolls(polls) {
+    if (!polls || polls.length === 0) {
+      leaderPollsList.innerHTML =
+        '<p class="field-hint" style="text-align: center; padding: 1.5rem;">No leader polls have been conducted yet.</p>';
+      return;
+    }
+
+    leaderPollsList.innerHTML = polls
+      .map(
+        (poll) => `
+      <div class="poll-card" data-poll-id="${poll.id}">
+        <div class="tweet-header">
+          <img
+            src="${escapeHtml(poll.creator.avatarUrl || '/assets/candidate-1.svg')}"
+            alt="${escapeHtml(poll.creator.name)}"
+            class="tweet-avatar"
+            style="width: 38px; height: 38px;"
+          />
+          <div>
+            <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
+              <span class="tweet-author">${escapeHtml(poll.creator.name)}</span>
+              <span class="tweet-badge">${escapeHtml(poll.creator.role || 'Leader')}</span>
+              ${poll.isClosed ? '<span class="badge badge-neutral" style="font-size:0.7rem;">Closed</span>' : '<span class="badge badge-success" style="font-size:0.7rem;">Open</span>'}
+            </div>
+            <div class="tweet-meta">${formatRelativeTime(poll.createdAt)} &bull; ${poll.totalVotes} vote${poll.totalVotes === 1 ? '' : 's'}</div>
+          </div>
+          ${
+            poll.isAuthor
+              ? `<div style="margin-left: auto; display: flex; gap: 0.4rem;">
+                   <button type="button" class="btn btn-outline btn-sm toggle-poll-close-btn" data-poll-id="${poll.id}">${poll.isClosed ? 'Reopen' : 'Close Poll'}</button>
+                   <button type="button" class="btn btn-danger-outline btn-sm delete-poll-btn" data-poll-id="${poll.id}">Delete</button>
+                 </div>`
+              : ''
+          }
+        </div>
+
+        <div class="poll-question">${escapeHtml(poll.question)}</div>
+
+        <div class="poll-options-list">
+          ${poll.options
+            .map((opt) => {
+              const isSelected = poll.userVotedOptionId === opt.id;
+              return `
+                <button
+                  type="button"
+                  class="poll-option-btn ${isSelected ? 'selected' : ''}"
+                  data-poll-id="${poll.id}"
+                  data-option-id="${opt.id}"
+                  ${poll.isClosed ? 'disabled' : ''}
+                >
+                  <span class="poll-option-bar" style="width: ${opt.percentage}%;"></span>
+                  <span class="poll-option-label">${isSelected ? '&#x2713; ' : ''}${escapeHtml(opt.label)}</span>
+                  <span class="poll-option-stats">${opt.voteCount} (${opt.percentage}%)</span>
+                </button>
+              `;
+            })
+            .join('')}
+        </div>
+
+        <div class="poll-footer">
+          <div class="poll-reactions">
+            ${(poll.reactions || [])
+              .map(
+                (r) => `
+              <button
+                type="button"
+                class="poll-react-btn ${r.reactedByMe ? 'active' : ''}"
+                data-poll-id="${poll.id}"
+                data-emoji="${escapeHtml(r.emoji)}"
+              >
+                <span>${r.emoji}</span>
+                <span>${r.count}</span>
+              </button>
+            `
+              )
+              .join('')}
+          </div>
+          <span class="field-hint" style="font-size: 0.78rem;">Click an option to vote or switch vote &bull; React with emojis</span>
+        </div>
+      </div>
+    `
+      )
+      .join('');
+
+    leaderPollsList.querySelectorAll('.poll-option-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const pollId = btn.getAttribute('data-poll-id');
+        const optionId = Number(btn.getAttribute('data-option-id'));
+        showAlert(pollsAlert, '');
+        try {
+          await apiRequest(`/api/voter/polls/${pollId}/vote`, {
+            method: 'POST',
+            body: JSON.stringify({ optionId }),
+          });
+          await loadPolls();
+        } catch (err) {
+          showAlert(pollsAlert, err.message || 'Unable to vote on poll.', 'error');
+        }
+      });
+    });
+
+    leaderPollsList.querySelectorAll('.poll-react-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const pollId = btn.getAttribute('data-poll-id');
+        const emoji = btn.getAttribute('data-emoji');
+        showAlert(pollsAlert, '');
+        try {
+          await apiRequest(`/api/voter/polls/${pollId}/react`, {
+            method: 'POST',
+            body: JSON.stringify({ emoji }),
+          });
+          await loadPolls();
+        } catch (err) {
+          showAlert(pollsAlert, err.message || 'Unable to react to poll.', 'error');
+        }
+      });
+    });
+
+    leaderPollsList.querySelectorAll('.toggle-poll-close-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const pollId = btn.getAttribute('data-poll-id');
+        try {
+          await apiRequest(`/api/voter/polls/${pollId}/close`, { method: 'PATCH' });
+          await loadPolls();
+        } catch (err) {
+          showAlert(pollsAlert, err.message || 'Unable to update poll.', 'error');
+        }
+      });
+    });
+
+    leaderPollsList.querySelectorAll('.delete-poll-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const pollId = btn.getAttribute('data-poll-id');
+        if (!window.confirm('Delete this poll?')) return;
+        try {
+          await apiRequest(`/api/voter/polls/${pollId}`, { method: 'DELETE' });
+          await loadPolls();
+        } catch (err) {
+          showAlert(pollsAlert, err.message || 'Unable to delete poll.', 'error');
+        }
+      });
+    });
+  }
+
+  refreshPollsBtn.addEventListener('click', loadPolls);
 
   logoutBtn.addEventListener('click', async () => {
     try {

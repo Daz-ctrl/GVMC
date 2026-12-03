@@ -242,6 +242,38 @@
         </div>
       </section>
 
+      <!-- Leader & Official Polls Management -->
+      <section class="card" style="margin-bottom: 1.5rem;">
+        <div class="toolbar">
+          <div>
+            <h2 class="card-title" style="font-size: 1.2rem;">Leader &amp; Official Polls</h2>
+            <p class="card-subtitle">Launch polls as an administrator/leader, or monitor live votes and voter emoji reactions.</p>
+          </div>
+          <button type="button" id="refresh-admin-polls-btn" class="btn btn-outline btn-sm">Refresh Polls</button>
+        </div>
+
+        <div id="admin-polls-alert" class="alert hidden" role="alert"></div>
+
+        <div class="dashboard-grid" style="align-items: start;">
+          <div id="admin-polls-list">
+            <p class="field-hint">Loading polls...</p>
+          </div>
+
+          <form id="admin-create-poll-form" style="background: var(--slate-50); border: 1px solid var(--slate-200); border-radius: var(--radius-md); padding: 1.15rem;" novalidate>
+            <h3 style="margin: 0 0 0.85rem; font-size: 1rem; color: var(--navy-900);">Conduct New Poll</h3>
+            <div class="form-group">
+              <label for="adminPollQuestion">Poll Question <span class="required-mark">*</span></label>
+              <input type="text" id="adminPollQuestion" placeholder="e.g., Which ward priority needs immediate focus?" maxlength="300" required />
+            </div>
+            <div class="form-group">
+              <label for="adminPollOptions">Options (one per line, 2 to 6) <span class="required-mark">*</span></label>
+              <textarea id="adminPollOptions" rows="4" placeholder="Clean Water Supply&#10;Stormwater Drainage&#10;Solar Streetlighting" required style="resize: vertical;"></textarea>
+            </div>
+            <button type="submit" id="admin-create-poll-btn" class="btn btn-accent btn-block">Launch Poll</button>
+          </form>
+        </div>
+      </section>
+
       <!-- Branch Breakdown & Audit Logs -->
       <div class="dashboard-grid">
         <section class="card">

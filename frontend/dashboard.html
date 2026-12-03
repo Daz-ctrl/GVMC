@@ -41,6 +41,7 @@
             <span id="candidate-status-pill" class="badge badge-info hidden"></span>
             <button type="button" id="apply-candidate-btn" class="btn btn-outline btn-sm">Apply to be a Candidate</button>
             <button type="button" id="make-post-btn" class="btn btn-accent btn-sm hidden">Make Campaign Post</button>
+            <button type="button" id="conduct-poll-btn" class="btn btn-outline btn-sm hidden">Conduct Poll</button>
             <button type="button" id="open-vote-modal-btn" class="btn btn-primary">Cast Mock Vote</button>
           </div>
         </div>
@@ -109,6 +110,28 @@
           </dl>
         </section>
       </div>
+
+      <!-- Leader Polls & Public Reactions -->
+      <section class="card" style="margin-top: 1.5rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
+          <div>
+            <h3 class="card-title" style="font-size: 1.15rem; display: flex; align-items: center; gap: 0.5rem;">
+              <span>Leader Polls &amp; Community Reactions</span>
+              <span class="badge badge-info" style="font-size: 0.72rem;">Live Polls</span>
+            </h3>
+            <p class="card-subtitle">Polls conducted by leaders &amp; candidates. Vote on options and react with emojis!</p>
+          </div>
+          <div style="display: flex; gap: 0.5rem;">
+            <button type="button" id="refresh-polls-btn" class="btn btn-outline btn-sm">Refresh Polls</button>
+            <button type="button" id="feed-conduct-poll-btn" class="btn btn-accent btn-sm hidden">Conduct Poll</button>
+          </div>
+        </div>
+
+        <div id="polls-alert" class="alert hidden" role="alert" style="margin-bottom: 1rem;"></div>
+        <div id="leader-polls-list">
+          <p class="field-hint" style="text-align: center; padding: 1.5rem;">Loading polls...</p>
+        </div>
+      </section>
 
       <!-- Candidate Civic Stream & Pledges (Twitter-style In-App Feed) -->
       <section class="card" style="margin-top: 1.5rem;">
@@ -310,6 +333,48 @@
         <div style="display: flex; gap: 0.65rem; justify-content: flex-end; margin-top: 1.25rem;">
           <button type="button" id="cancel-post-btn" class="btn btn-outline">Cancel</button>
           <button type="submit" id="submit-post-btn" class="btn btn-accent">Publish Post</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Conduct Poll Modal -->
+  <div id="conduct-poll-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="poll-modal-title">
+    <div class="modal-dialog">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem;">
+        <div>
+          <h2 id="poll-modal-title" class="card-title">Conduct a Leader Poll</h2>
+          <p class="card-subtitle">Ask voters a question and collect live votes and emoji reactions.</p>
+        </div>
+        <button type="button" id="close-poll-x" class="btn btn-outline btn-sm">&times;</button>
+      </div>
+
+      <div id="poll-modal-alert" class="alert hidden" style="margin-top: 0.85rem;"></div>
+
+      <form id="conduct-poll-form" style="margin-top: 1rem;" novalidate>
+        <div class="form-group">
+          <label for="pollQuestion">Poll Question <span class="required-mark">*</span></label>
+          <input type="text" id="pollQuestion" placeholder="e.g., Which ward priority should we address first?" maxlength="300" required />
+        </div>
+
+        <div class="form-group">
+          <label>Poll Options (2 to 6) <span class="required-mark">*</span></label>
+          <div id="poll-options-inputs" style="display: flex; flex-direction: column; gap: 0.5rem;">
+            <input type="text" class="poll-option-input" placeholder="Option 1" maxlength="150" required />
+            <input type="text" class="poll-option-input" placeholder="Option 2" maxlength="150" required />
+          </div>
+          <button type="button" id="add-poll-option-btn" class="btn btn-outline btn-sm" style="margin-top: 0.5rem; align-self: flex-start;">+ Add Option</button>
+        </div>
+
+        <div class="form-group">
+          <label for="pollPersonalCode">6-Digit Personal Code <span class="required-mark">*</span></label>
+          <input type="password" id="pollPersonalCode" maxlength="6" inputmode="numeric" placeholder="Enter 6-digit Personal Code" required />
+          <div class="field-hint">Security check: Enter your 6-digit Personal Code to launch this poll.</div>
+        </div>
+
+        <div style="display: flex; gap: 0.65rem; justify-content: flex-end; margin-top: 1.25rem;">
+          <button type="button" id="cancel-poll-btn" class="btn btn-outline">Cancel</button>
+          <button type="submit" id="submit-poll-btn" class="btn btn-accent">Launch Poll</button>
         </div>
       </form>
     </div>

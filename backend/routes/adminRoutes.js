@@ -1,5 +1,6 @@
 const express = require('express');
 const adminController = require('../controllers/adminController');
+const pollController = require('../controllers/pollController');
 const { requireRole } = require('../middleware/authMiddleware');
 const { loginLimiter } = require('../middleware/rateLimitMiddleware');
 
@@ -24,6 +25,10 @@ router.delete('/candidates/:id', adminController.removeCandidate);
 router.get('/candidate-applications', adminController.listCandidateApplications);
 router.post('/candidate-applications/:id/approve', adminController.approveCandidateApplication);
 router.post('/candidate-applications/:id/reject', adminController.rejectCandidateApplication);
+router.get('/polls', pollController.listPolls);
+router.post('/polls', pollController.createAdminPoll);
+router.patch('/polls/:id/close', pollController.adminToggleClosePoll);
+router.delete('/polls/:id', pollController.adminDeletePoll);
 router.get('/audit-logs', adminController.getAuditLogs);
 
 module.exports = router;

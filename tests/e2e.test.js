@@ -464,6 +464,53 @@ async function runTests() {
     assert.equal(feedJson.posts[0].comments.length, 1);
     assert.equal(feedJson.posts[0].comments[0].content, 'Great initiative! Looking forward to cleaner ward parks.');
 
+    // 13b. Leader Polls & Community Reactions
+    const badPollRes = await voter.request('POST', '/api/voter/polls', {
+      question: 'Which ward project should start first?',
+      options: ['Water Pipeline Upgrade', 'Solar Streetlights'],
+      personalCode: '000000',
+    });
+    assert.equal(badPollRes.status, 401);
+
+    const pollRes = await voter.request('POST', '/api/voter/polls', {
+      question: 'Which ward project should start first?',
+      options: ['Water Pipeline Upgrade', 'Solar Streetlights', 'Drainage Cleaning'],
+      personalCode: regJson.personalCode,
+    });
+    assert.equal(pollRes.status, 201);
+    const pollJson = await pollRes.json();
+    assert.equal(pollJson.poll.options.length, 3);
+
+    // Vote on poll option
+    const pollVoteRes = await voter.request('POST', `/api/voter/polls/${pollJson.poll.id}/vote`, {
+      optionId: pollJson.poll.options[0].id,
+    });
+    assert.equal(pollVoteRes.status, 200);
+    const pollVoteJson = await pollVoteRes.json();
+    assert.equal(pollVoteJson.poll.totalVotes, 1);
+    assert.equal(pollVoteJson.poll.userVotedOptionId, pollJson.poll.options[0].id);
+
+    // React to poll with emoji
+    const reactRes = await voter.request('POST', `/api/voter/polls/${pollJson.poll.id}/react`, {
+      emoji: '👍',
+    });
+    assert.equal(reactRes.status, 200);
+    const reactJson = await reactRes.json();
+    assert.equal(reactJson.reacted, true);
+    const thumbsUp = reactJson.poll.reactions.find((r) => r.emoji === '👍');
+    assert.equal(thumbsUp.count, 1);
+    assert.equal(thumbsUp.reactedByMe, true);
+
+    // Admin creates & deletes a poll
+    const adminPollRes = await admin.request('POST', '/api/admin/polls', {
+      question: 'Official Demo Feedback Poll',
+      options: ['Excellent', 'Needs Improvement'],
+    });
+    assert.equal(adminPollRes.status, 201);
+    const adminPollJson = await adminPollRes.json();
+    const adminDelPollRes = await admin.request('DELETE', `/api/admin/polls/${adminPollJson.poll.id}`);
+    assert.equal(adminDelPollRes.status, 200);
+
     // 14. Admin ability to delete user
     const dispClient = new CookieClient(baseUrl);
     const dispCsrf = await dispClient.ensureCsrf();
@@ -512,6 +559,8 @@ async function runTests() {
     assert.ok(actions.includes('ADMIN_REMOVE_CANDIDATE'));
     assert.ok(actions.includes('EO_APPROVE_CANDIDATE'));
     assert.ok(actions.includes('ADMIN_DELETE_USER'));
+    assert.ok(actions.includes('ADMIN_CREATE_POLL'));
+    assert.ok(actions.includes('ADMIN_DELETE_POLL'));
 
     console.log('ALL E2E TESTS PASSED SUCCESSFULLY!');
   } finally {

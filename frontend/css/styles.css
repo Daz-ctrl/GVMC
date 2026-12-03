@@ -1127,3 +1127,128 @@ tbody tr:hover {
   line-height: 1.5;
   color: var(--slate-800);
 }
+
+/* Leader Polls & Reactions */
+.poll-card {
+  background: var(--white);
+  border: 1px solid var(--slate-200);
+  border-radius: var(--radius-md);
+  padding: 1.15rem;
+  margin-bottom: 1rem;
+}
+
+.poll-question {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--navy-900);
+  margin: 0.65rem 0 0.85rem;
+  line-height: 1.4;
+}
+
+.poll-options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.poll-option-btn {
+  position: relative;
+  width: 100%;
+  text-align: left;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--slate-200);
+  border-radius: var(--radius-sm);
+  background: var(--slate-50);
+  cursor: pointer;
+  overflow: hidden;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  font-family: inherit;
+  font-size: 0.9rem;
+  color: var(--slate-800);
+  transition: border-color var(--transition), background-color var(--transition);
+}
+
+.poll-option-btn:hover:not(:disabled) {
+  border-color: var(--navy-800);
+}
+
+.poll-option-btn.selected {
+  border-color: var(--green-700);
+  font-weight: 600;
+}
+
+.poll-option-btn:disabled {
+  cursor: default;
+}
+
+.poll-option-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  background-color: rgba(15, 76, 129, 0.1);
+  transition: width 0.25s ease;
+  pointer-events: none;
+}
+
+.poll-option-btn.selected .poll-option-bar {
+  background-color: rgba(21, 128, 61, 0.14);
+}
+
+.poll-option-label,
+.poll-option-stats {
+  position: relative;
+  z-index: 1;
+}
+
+.poll-option-stats {
+  font-size: 0.82rem;
+  color: var(--slate-600);
+  white-space: nowrap;
+}
+
+.poll-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.85rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--slate-100);
+}
+
+.poll-reactions {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.poll-react-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.28rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--slate-200);
+  background: var(--slate-50);
+  font-size: 0.82rem;
+  cursor: pointer;
+  color: var(--slate-700);
+  transition: border-color var(--transition), background-color var(--transition);
+}
+
+.poll-react-btn:hover {
+  background: var(--navy-50);
+  border-color: var(--navy-200);
+}
+
+.poll-react-btn.active {
+  background: #e0f2fe;
+  border-color: #0284c7;
+  color: #0369a1;
+  font-weight: 700;
+}
